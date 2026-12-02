@@ -36,6 +36,7 @@ def test_murs_net_porte_deduite():
     assert round(ligne.quantite, 2) == 33.16
     assert len(ligne.deductions) == 1 and ligne.deductions[0].deduite
     assert "14,00" in ligne.formule_detail and "2,50" in ligne.formule_detail
+    assert "= 35,00 m²" in ligne.formule_detail
     assert "33,16" in ligne.formule_detail
 
 

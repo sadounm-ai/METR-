@@ -73,13 +73,13 @@ def _filtre_ok(objet: object, filtre: dict[str, str]) -> bool:
     return all(str(getattr(objet, cle, None)) == valeur for cle, valeur in filtre.items())
 
 
-def _formule_lisible(formule: str, variables: dict[str, float | None]) -> str:
+def _formule_lisible(formule: str, variables: dict[str, float | None], resultat: float, unite: str) -> str:
     noms = sorted(variables_utilisees(formule), key=len, reverse=True)
     expr_noms = formule.replace("*", "×")
     expr_vals = formule
     for nom in noms:
         expr_vals = re.sub(rf"\b{nom}\b", nombre_fr(float(variables[nom])), expr_vals)
-    return f"{expr_noms} = {expr_vals.replace('*', '×')}"
+    return f"{expr_noms} = {expr_vals.replace('*', '×')} = {nombre_fr(resultat)} {unite}"
 
 
 def _deductions(piece: PieceCalc, defs: list[DeductionDef]) -> list[Deduction]:
@@ -130,7 +130,7 @@ def calculer(regle: RegleDef, piece: PieceCalc) -> list[ResultatLigne]:
                 "surface_ouverture": None if o.largeur is None or o.hauteur is None else o.surface}
             _verifier(regle.formule, variables, f"{o.type} {o.nom}")
             q = evaluer(regle.formule, variables)
-            detail = f"{o.nom} : {_formule_lisible(regle.formule, variables)} {unite}"
+            detail = f"{o.nom} : {_formule_lisible(regle.formule, variables, q, unite)}"
             lignes.append(ResultatLigne(regle.code, piece.id, q, q, detail, ouverture_id=o.id))
         return lignes
 
@@ -143,7 +143,7 @@ def calculer(regle: RegleDef, piece: PieceCalc) -> list[ResultatLigne]:
     if net < 0:
         alerte = "Déductions supérieures à la quantité brute : quantité ramenée à 0, à vérifier"
         net = 0.0
-    detail = f"{_formule_lisible(regle.formule, variables)} {unite}"
+    detail = _formule_lisible(regle.formule, variables, brut, unite)
     if deductions:
         detail += " ; " + " ; ".join(d.libelle for d in deductions)
         detail += f" ; net = {nombre_fr(net)} {unite}"
