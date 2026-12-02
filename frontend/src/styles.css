@@ -64,11 +64,11 @@ label.case { flex-direction: row !important; align-items: center; gap: 6px; colo
 .barre-outils .ecart { flex: 1; }
 .bilan { margin: 0; padding: 4px 12px; font-size: 12px; background: var(--accent-clair); }
 .visionneuse { flex: 1 1 55%; display: flex; flex-direction: column; min-height: 240px; background: #fff; }
-.visionneuse-cadre > div:not(.message-plan) { position: absolute; inset: 0; }
+.visionneuse-cadre > div:not(.message-plan):not(.inspecteur) { position: absolute; inset: 0; }
 .visionneuse-cadre.mode-trace { cursor: crosshair; }
 .visionneuse-outils .separateur { width: 1px; align-self: stretch; background: var(--bord); margin: 0 4px; }
 .visionneuse-outils button.actif { background: var(--survol); border-color: #d98a00; }
-.inspecteur { position: absolute; z-index: 3; left: 8px; bottom: 8px; width: 250px; padding: 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--bord); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.inspecteur { position: absolute; z-index: 3; right: 8px; top: 8px; max-height: calc(100% - 16px); overflow: auto; width: 240px; padding: 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--bord); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .inspecteur label { display: flex; flex-direction: column; gap: 2px; color: var(--discret); }
 .inspecteur-titre { display: flex; justify-content: space-between; }
 .inspecteur-actions { display: flex; gap: 6px; }
@@ -79,13 +79,15 @@ a.bouton { font-size: 13px; border: 1px solid var(--bord); border-radius: 6px; p
 a.bouton:hover { border-color: var(--accent); }
 .visionneuse-etat { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 4px 12px; font-size: 12px; border-bottom: 1px solid var(--bord); background: #fafbf8; }
 .visionneuse-etat .calques { display: inline-flex; gap: 10px; margin-left: auto; }
-.message-plan { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; max-width: 640px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.95); border: 1px solid var(--accent); color: var(--accent); font-size: 12px; display: flex; gap: 8px; justify-content: space-between; }
+.message-plan { position: absolute; z-index: 2; top: 8px; left: 8px; right: 260px; max-width: 640px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.95); border: 1px solid var(--accent); color: var(--accent); font-size: 12px; display: flex; gap: 8px; justify-content: space-between; }
 .etat-echelle { font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #eee; }
 .etat-echelle.vert { background: #dcefe2; color: #1e6b37; }
 .etat-echelle.orange { background: #fbe9c8; color: #8a5600; }
 .etat-echelle.rouge { background: #f8d7d7; color: var(--rouge); }
 .visionneuse:fullscreen { background: #fff; }
-.visionneuse-outils { display: flex; gap: 6px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--bord); font-size: 12px; }
+.visionneuse-outils { display: flex; gap: 6px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--bord); font-size: 12px; flex-wrap: wrap; }
+.visionneuse-outils button { white-space: nowrap; padding: 3px 8px; }
+.visionneuse-outils .survol { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .visionneuse-outils .survol { margin-left: auto; color: var(--discret); }
 .visionneuse-cadre { flex: 1; position: relative; overflow: hidden; background: repeating-linear-gradient(0deg, #fafbf9, #fafbf9 19px, #f0f2ee 20px); cursor: grab; }
 .legende { display: inline-flex; gap: 6px; align-items: center; color: var(--discret); }

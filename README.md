@@ -13,7 +13,7 @@ Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 | 0 – Socle | Projets (créer, ouvrir, dupliquer, archiver), import multi-fichiers classés par niveau, vignettes, plein écran, zoom et panoramique | ✅ recetté |
 | 1 – Métré IFC | IfcSpace, IfcWall, IfcDoor, IfcWindow, IfcSlab, IfcCovering + Qto ; règles du lot **Peinture** ; questions sur données manquantes ; quantités forcées ; journal | ✅ recetté sur l'IFC d'exemple |
 | 2 – PDF vectoriel | extraction des traits, courbes, aplats et textes ; échelle (cartouche, cotes, calage sur deux points) ; détection des pièces, murs et baies ; calques affichables | ✅ recetté sur 3 plans de synthèse (plans réels attendus) |
-| 3 – Corrections et exports | édition des formes, Excel avec formules, plan de repérage PDF | à faire |
+| 3 – Corrections et exports | édition des pièces, baies et murs avec annuler/rétablir ; quantités forcées et sans géométrie ; Excel avec formules ; plan de repérage PDF ; CSV, JSON | ✅ recetté |
 | 4 – Assistant et DPGF | | à faire |
 | 5 – DWG et plans scannés | | à faire |
 | 6 – Extensions | | à faire |
@@ -88,6 +88,33 @@ cd frontend && npm install && npm run dev
 Réglages de détection : `rules/commun.yaml`, rubrique `detection_plan` (épaisseur de trait des murs, calques, largeur
 des baies, épaisseur maximale de mur, tolérances…).
 
+### Corriger le plan (lot 3)
+Bouton **✎ Modifier** au-dessus du plan :
+- **Sélection** : cliquer une pièce, une baie ou un mur ouvre l'**inspecteur** (à droite) : nom, numéro, type
+  sec/humide, HSP ; type et dimensions d'une baie ; **Supprimer** (ou touche Suppr).
+- **Contour d'une pièce** : glisser un sommet (il s'aimante aux traits du plan), double-clic sur la pièce pour
+  ajouter un sommet, Alt+clic sur un sommet pour le supprimer.
+- **▱ Pièce** : cliquer les sommets, puis le premier point (ou Entrée) pour fermer ; Échap annule.
+- **▭ Baie** : cliquer sur le bord d'une pièce, choisir porte/fenêtre, largeur, hauteur. La baie est déduite des
+  pièces qu'elle touche (des deux côtés d'une cloison).
+- **▬ Mur** : cliquer les deux extrémités de l'axe, saisir l'épaisseur.
+- **↶ / ↷** (Ctrl+Z / Ctrl+Y) : annuler / rétablir.
+
+Chaque correction recalcule immédiatement le métré et est inscrite au journal. Les éléments corrigés à la main sont
+conservés si l'on relance la détection. Sous le tableau, **＋ Quantité sans géométrie** permet de saisir une quantité
+hors plan (commentaire obligatoire, ligne marquée forcée).
+
+### Exporter (lot 3)
+Boutons en haut à droite :
+- **⬇ Excel** : onglet **Détail** organisé par pièce (dimensions de la pièce sur sa ligne verte, chaque quantité
+  calculée par formule, chaque vide en sous-ligne avec son seuil de déduction en formule, colonne « Qté forcée »
+  saisissable en jaune), onglet **Récapitulatif DPGF** relié au détail (SOMME.SI.ENS), PU à saisir, montants et
+  sous-totaux par lot, onglet **Paramètres** (règles et seuils appliqués). Toute modification du détail dans Excel
+  recalcule les totaux.
+- **⬇ Repérage PDF** : une page par plan, pièces colorées par articles DPGF, numéro et quantités de chaque pièce,
+  baies, légende avec les totaux de la page, cartouche du projet.
+- **CSV** (séparateur « ; », virgule décimale) et **JSON**.
+
 ## Règles de métré
 Fichiers YAML dans `rules/`, chargés et validés au démarrage (une erreur de formule ou de seuil empêche le démarrage
 avec un message explicite) :
@@ -119,6 +146,11 @@ pièce, surface manuelle), importe chaque plan de `samples/pdf/reference/` (ou `
 `reference.xlsx` au même format et lancez `banc_precision.py --reference … --dossier …`.
 
 Performance : `.venv/bin/python benchmark/perf_a1.py` (A1 de 9 logements + 20 000 traits parasites).
+
+Recette du lot 3 : `test_recette_lot3.py` (une correction sur le plan modifie l'Excel ; chaque total du
+récapitulatif, recalculé par LibreOffice, égale la somme du détail, y compris après modification du détail). Les
+tests d'export utilisent LibreOffice (`soffice`) pour recalculer réellement les formules ; ils sont ignorés s'il est
+absent.
 
 Échantillons régénérables : `python samples/ifc/generer_ifc_exemple.py`, `python samples/pdf/generer_pdf_exemple.py`,
 `python samples/pdf/generer_plans_reference.py` (3 plans de référence + `benchmark/reference.xlsx`).

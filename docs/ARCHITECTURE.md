@@ -15,6 +15,8 @@ FastAPI (backend/app)
   detection/      primitives, échelle, plan_vectoriel (pièces/murs/baies), classification, rattachement (Shapely)
   rules_engine/   chargement + validation des YAML, évaluateur de formules sûr
   metre/          moteur (fonctions pures), service (calcul projet, forçages), questions (réponses)
+  edition/        corrections manuelles (Transaction : avant/après), annuler/rétablir, rattachement des baies
+  exports/        donnees (métré organisé par pièce), excel (formules), reperage (PDF), CSV/JSON dans api/exports
   core/           config (.env), base, journal, formatage français
   models/         tables SQLAlchemy (§6 du CDC)
 rules/*.yaml      règles par lot (aucun seuil dans le code)
@@ -37,6 +39,12 @@ rules/*.yaml      règles par lot (aucun seuil dans le code)
    (accrochage → ponts de baies appariés → polygonisation → faces classées pièce / mur / baie), enregistrement,
    questions par page. Une page sans échelle ou en échec passe en « échelle à caler » ou « à traiter manuellement ».
 4. `detection/plan_vectoriel` ne travaille qu'en mètres sur des lignes : il servira tel quel aux DXF (lot 5).
+
+## Correction et export (lot 3)
+Une correction (`api/edition.py`) ouvre une `edition.service.Transaction`, modifie pièces/baies/murs, puis
+`valider()` : enregistre l'état avant/après dans la table `edition`, recalcule les liens baie ↔ pièce de la page,
+journalise et relance le métré. L'export Excel lit `exports/donnees.rassembler` (lignes groupées par pièce avec les
+dimensions et les baies) et traduit la formule YAML de chaque règle en formule Excel (`exports/excel.formule_excel`).
 
 ## Traçabilité d'une ligne
 `ligne_metre` → `regle` (code YAML) + `piece` (géométrie WKT en mètres) + `page_plan` (niveau IFC ou page PDF)
