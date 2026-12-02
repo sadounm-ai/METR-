@@ -126,6 +126,8 @@ def _formule_lisible(formule: str, variables: dict[str, float | None], resultat:
     expr_noms = expr_noms.replace("*", "×")
     if not noms:
         return f"{nombre_fr(resultat, 2 if resultat % 1 else 0)} {unite}"
+    if formule.strip() in noms:  # formule réduite à une grandeur : « périmètre = 12,40 ml »
+        return f"{expr_noms} = {nombre_fr(resultat)} {unite}"
     return f"{expr_noms} = {expr_vals.replace('*', '×')} = {nombre_fr(resultat)} {unite}"
 
 

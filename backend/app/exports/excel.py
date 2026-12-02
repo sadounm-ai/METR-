@@ -26,6 +26,7 @@ COLONNES = [  # (lettre, titre, largeur)
     ("K", "Largeur", 9), ("L", "Hauteur", 9), ("M", "Qté brute", 11), ("N", "Déductions", 11),
     ("O", "Qté calculée", 12), ("P", "Qté forcée", 11), ("Q", "Qté retenue", 12), ("R", "Commentaire", 28),
     ("S", "Confiance", 10), ("T", "Source", 32), ("U", "Règle", 26), ("V", "Détail du calcul (moteur)", 70),
+    ("W", "Surface brute", 11),
 ]
 LIGNE_TITRES = 6
 NOMBRE = '#,##0.00'
@@ -77,7 +78,7 @@ class _Ecrivain:
         for col, v in valeurs.items():
             c = self.ws[f"{col}{r}"]
             c.value = v
-            if col in "HIJKLMNOPQ":
+            if col in "HIJKLMNOPQW":
                 c.number_format = NOMBRE
             c.border = BORD
             for k, val in (style or {}).items():
@@ -91,9 +92,17 @@ def _ecrire_groupe(w: _Ecrivain, g: GroupePiece, d: DonneesMetre) -> None:
     if g.piece_id is not None:
         type_txt = {"seche": "pièce sèche", "humide": "pièce humide"}.get(g.type or "", "")
         r_tete = w.ligne({"B": g.niveau, "C": g.logement, "D": piece, "F": f"Pièce – {type_txt} – dimensions",
-                          "G": "", "H": _nb(g.surface), "I": _nb(g.perimetre), "J": _nb(g.hsp), "T": g.source},
+                          "G": "", "H": _nb(g.surface), "I": _nb(g.perimetre), "J": _nb(g.hsp), "T": g.source,
+                          "W": _nb(g.surface_brute)},
                          {"font": GRAS, "fill": FOND_PIECE})
         for col in "BCDEFGRSTUV":
+            w.ws[f"{col}{r_tete}"].fill = FOND_PIECE
+    elif g.mur_id is not None:
+        epaisseur = f", épaisseur {g.epaisseur:.2f} m".replace(".", ",") if g.epaisseur else ""
+        r_tete = w.ligne({"B": g.niveau, "D": piece, "F": f"Mur – longueur d'axe × hauteur{epaisseur}",
+                          "K": g.longueur, "L": _nb(g.hauteur_mur), "T": g.source},
+                         {"font": GRAS, "fill": FOND_PIECE})
+        for col in "BCDEFGHIJRSTUVW":
             w.ws[f"{col}{r_tete}"].fill = FOND_PIECE
     else:
         r_tete = w.ligne({"D": g.nom}, {"font": GRAS, "fill": FOND_PIECE})
@@ -108,16 +117,21 @@ def _ecrire_ligne(w: _Ecrivain, g: GroupePiece, l: LigneExport, r_tete: int) -> 
               "F": l.ouvrage, "G": unite_affichee(l.unite), "P": l.quantite if l.forcee else None,
               "R": l.commentaire, "S": CONFIANCE.get(l.confiance, l.confiance), "T": g.source, "U": l.regle_code,
               "V": l.formule_detail}
-    if g.piece_id is None or l.regle is None:
+    if (g.piece_id is None and g.mur_id is None) or l.regle is None:
         # Quantité sans géométrie ou règle disparue : valeur seule, forcée
         w.ligne(commun | {"O": _nb(l.quantite_calculee), "Q": f"=IF(P{r}=\"\",O{r},P{r})"})
         ws[f"P{r}"].fill = FOND_SAISIE
         return
-    refs = {"surface": f"H{r}", "perimetre": f"I{r}", "hsp": f"J{r}", "largeur": f"K{r}", "hauteur": f"L{r}",
-            "allege": repr(float(l.ouverture.allege or 0)) if l.ouverture else "0",
-            "surface_ouverture": f"(K{r}*L{r})"}
-    valeurs = commun | {"H": f"=H{r_tete}", "I": f"=I{r_tete}", "J": f"=J{r_tete}",
-                        "M": "=" + formule_excel(l.regle.formule, refs)}
+    constantes = {k: repr(float(v)) for k, v in l.regle.constantes.items()}
+    if g.mur_id is not None:
+        refs = {"longueur": f"K{r}", "hauteur": f"L{r}", "epaisseur": repr(float(g.epaisseur or 0))} | constantes
+        valeurs = commun | {"K": f"=K{r_tete}", "L": f"=L{r_tete}", "M": "=" + formule_excel(l.regle.formule, refs)}
+    else:
+        refs = {"surface": f"H{r}", "perimetre": f"I{r}", "hsp": f"J{r}", "largeur": f"K{r}", "hauteur": f"L{r}",
+                "allege": repr(float(l.ouverture.allege or 0)) if l.ouverture else "0",
+                "surface_ouverture": f"(K{r}*L{r})", "surface_brute": f"W{r}"} | constantes
+        valeurs = commun | {"H": f"=H{r_tete}", "I": f"=I{r_tete}", "J": f"=J{r_tete}", "W": f"=W{r_tete}",
+                            "M": "=" + formule_excel(l.regle.formule, refs)}
     if l.ouverture:
         # la désignation reste celle de l'ouvrage (clé du récapitulatif) ; la baie est précisée avec la pièce
         valeurs |= {"D": f"{commun['D']} – {l.ouverture.nom}", "K": _nb(l.ouverture.largeur),
@@ -128,20 +142,48 @@ def _ecrire_ligne(w: _Ecrivain, g: GroupePiece, l: LigneExport, r_tete: int) -> 
     w.ligne(valeurs)
     ws[f"P{r}"].fill = FOND_SAISIE
     ws[f"Q{r}"].font = GRAS
-    for ddef, o in l.deductions:
-        rs = w.r
+    for i, (ddef, o) in enumerate(l.deductions, start=1):
+        _ecrire_deduction(w, ddef, o, l, i, r_tete, hsp_ref=f"J{r_tete}" if g.piece_id is not None else None)
+
+
+def _fr(x: float) -> str:
+    return f"{x:g}".replace(".", ",")
+
+
+def _ecrire_deduction(w: _Ecrivain, ddef, o, l: LigneExport, i: int, r_tete: int, hsp_ref: str | None) -> None:
+    """Sous-ligne de vide : la quantité déduite et le test du seuil sont des formules."""
+    rs = w.r
+    style = {"font": Font(italic=True, color="555555")}
+    if ddef.objet == "emprise":  # o = surface de l'emprise
         seuil = repr(float(ddef.seuil_m2))
-        if ddef.ajouter_tableaux:
-            prof = repr(float(ddef.profondeur_tableaux_m))
-            n = f"=IF(M{rs}>{seuil},M{rs}-(2*L{rs}+K{rs})*{prof},0)"
-            texte = f"tableaux ajoutés (profondeur {ddef.profondeur_tableaux_m} m)"
-        else:
-            n = f"=IF(M{rs}>{seuil},M{rs},0)"
-            texte = "tableaux non ajoutés"
-        libelle = {"porte": "porte", "fenetre": "fenêtre"}.get(o.type, o.type)
-        w.ligne({"F": f"    à déduire si > {str(ddef.seuil_m2).replace('.', ',')} m² : {libelle} « {o.nom} » "
-                      f"({texte})", "K": _nb(o.largeur), "L": _nb(o.hauteur), "M": f"=K{rs}*L{rs}", "N": n},
-                {"font": Font(italic=True, color="555555")})
+        w.ligne({"F": f"    à déduire si > {_fr(ddef.seuil_m2)} m² : emprise n° {i}", "M": _nb(o),
+                 "N": f"=IF(M{rs}>{seuil},M{rs},0)"}, style)
+        return
+    libelle = {"porte": "porte", "fenetre": "fenêtre"}.get(o.type, o.type)
+    if ddef.mesure == "largeur":
+        seuil = repr(float(ddef.seuil_m))
+        w.ligne({"F": f"    à déduire si > {_fr(ddef.seuil_m)} m : {libelle} « {o.nom} » (largeur de passage)",
+                 "K": _nb(o.largeur), "M": f"=K{rs}", "N": f"=IF(M{rs}>{seuil},M{rs},0)"}, style)
+        return
+    seuil = repr(float(ddef.seuil_m2))
+    if ddef.zone_hauteur:
+        h = l.regle.constantes[ddef.zone_hauteur]
+        plafond = f"MIN({h!r},{hsp_ref})" if hsp_ref else repr(float(h))
+        a = repr(float(o.allege or 0))
+        w.ligne({"F": f"    à déduire si > {_fr(ddef.seuil_m2)} m² : {libelle} « {o.nom} », partie sous "
+                      f"{_fr(h)} m (allège {_fr(o.allege or 0)} m)",
+                 "K": _nb(o.largeur), "L": _nb(o.hauteur), "M": f"=K{rs}*MAX(0,MIN({a}+L{rs},{plafond})-{a})",
+                 "N": f"=IF(M{rs}>{seuil},M{rs},0)"}, style)
+        return
+    if ddef.ajouter_tableaux:
+        prof = repr(float(ddef.profondeur_tableaux_m))
+        n = f"=IF(M{rs}>{seuil},M{rs}-(2*L{rs}+K{rs})*{prof},0)"
+        texte = f"tableaux ajoutés (profondeur {ddef.profondeur_tableaux_m} m)"
+    else:
+        n = f"=IF(M{rs}>{seuil},M{rs},0)"
+        texte = "tableaux non ajoutés"
+    w.ligne({"F": f"    à déduire si > {_fr(ddef.seuil_m2)} m² : {libelle} « {o.nom} » ({texte})",
+             "K": _nb(o.largeur), "L": _nb(o.hauteur), "M": f"=K{rs}*L{rs}", "N": n}, style)
 
 
 def _recapitulatif(wb: Workbook, d: DonneesMetre) -> None:
@@ -197,6 +239,19 @@ def _recapitulatif(wb: Workbook, d: DonneesMetre) -> None:
     ws.freeze_panes = "A6"
 
 
+def _texte_deduction(x) -> str:
+    if x.objet == "emprise":
+        return f"emprises déduites si > {_fr(x.seuil_m2)} m²"
+    if x.mesure == "largeur":
+        return f"{'/'.join(x.types)} : largeur déduite si > {_fr(x.seuil_m)} m"
+    t = f"{'/'.join(x.types)} déduits si > {_fr(x.seuil_m2)} m²"
+    if x.zone_hauteur:
+        t += f" (partie sous {x.zone_hauteur})"
+    if x.ajouter_tableaux:
+        t += f", tableaux {_fr(x.profondeur_tableaux_m)} m"
+    return t
+
+
 def _parametres(wb: Workbook, d: DonneesMetre) -> None:
     ws = wb.create_sheet("Paramètres")
     p = d.projet
@@ -205,9 +260,9 @@ def _parametres(wb: Workbook, d: DonneesMetre) -> None:
               ("", ""), ("Règles appliquées (rules/*.yaml)", "")]
     for code_lot, lot in d.catalogue.lots.items():
         for r in lot.regles:
-            dedu = " ; ".join(f"{'/'.join(x.types)} déduits si > {x.seuil_m2} m²"
-                              f"{', tableaux ' + str(x.profondeur_tableaux_m) + ' m' if x.ajouter_tableaux else ''}"
-                              for x in r.deductions) or "aucune déduction"
+            dedu = " ; ".join(_texte_deduction(x) for x in r.deductions) or "aucune déduction"
+            if r.constantes:
+                dedu += " ; constantes : " + ", ".join(f"{k} = {_fr(v)}" for k, v in r.constantes.items())
             lignes.append((r.code, f"{lot.lot} – {r.ouvrage} ({unite_affichee(r.unite)}) = {r.formule} ; {dedu} ; "
                                    f"article {r.article_dpgf_defaut}"))
     lignes += [("", ""), ("HSP proposée par défaut", d.catalogue.commun.hsp_par_defaut),
