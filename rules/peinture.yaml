@@ -1,0 +1,52 @@
+# Lot 09 – Peinture. Règles par défaut À VALIDER selon le CCTP (CDC §4).
+lot: "09 - Peinture"
+description: >
+  Murs = périmètre × HSP ; plafonds = surface de la pièce ; pièces sèches et humides séparées.
+  Déduction des vides au-delà de 0,50 m² (un vide égal au seuil n'est pas déduit) ; tableaux non ajoutés.
+
+regles:
+  - code: peinture.murs.seches
+    ouvrage: "Peinture murs pièces sèches"
+    unite: m2
+    filtre_pieces: {type: seche}
+    formule: "perimetre * hsp"
+    deductions:
+      - objet: ouverture
+        types: [porte, fenetre]
+        seuil_m2: 0.50
+        ajouter_tableaux: false
+    article_dpgf_defaut: "09.02.01"
+
+  - code: peinture.murs.humides
+    ouvrage: "Peinture murs pièces humides"
+    unite: m2
+    filtre_pieces: {type: humide}
+    formule: "perimetre * hsp"
+    deductions:
+      - objet: ouverture
+        types: [porte, fenetre]
+        seuil_m2: 0.50
+        ajouter_tableaux: false
+    article_dpgf_defaut: "09.02.02"
+
+  - code: peinture.plafonds.seches
+    ouvrage: "Peinture plafonds pièces sèches"
+    unite: m2
+    filtre_pieces: {type: seche}
+    formule: "surface"
+    article_dpgf_defaut: "09.03.01"
+
+  - code: peinture.plafonds.humides
+    ouvrage: "Peinture plafonds pièces humides"
+    unite: m2
+    filtre_pieces: {type: humide}
+    formule: "surface"
+    article_dpgf_defaut: "09.03.02"
+
+  - code: peinture.boiseries.portes
+    ouvrage: "Peinture boiseries – portes (une face par pièce)"
+    unite: m2
+    portee: ouverture
+    filtre_ouvertures: {type: porte}
+    formule: "largeur * hauteur"
+    article_dpgf_defaut: "09.04.01"

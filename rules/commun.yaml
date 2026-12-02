@@ -1,0 +1,45 @@
+# Paramètres partagés par tous les lots. Valeurs par défaut À VALIDER par l'économiste
+# et à aligner sur le CCTP du projet (CDC §4).
+
+# Hauteur sous plafond proposée quand la maquette ou le plan ne la donne pas.
+# Elle n'est jamais appliquée en silence : la pièce passe en confiance « rouge »
+# et une question est posée à l'utilisateur.
+hsp_par_defaut: 2.50
+
+# Type proposé quand le nom de la pièce ne permet pas de la classer (même traitement : question).
+type_piece_par_defaut: seche
+
+# Classement pièces sèches / humides par mots-clés du nom (insensible casse et accents).
+classification:
+  humide:
+    - salle de bain
+    - salle d'eau
+    - sdb
+    - sde
+    - wc
+    - toilettes
+    - cuisine
+    - buanderie
+    - douche
+  seche:
+    - sejour
+    - salon
+    - chambre
+    - entree
+    - degagement
+    - couloir
+    - circulation
+    - bureau
+    - palier
+    - dressing
+    - placard
+    - salle a manger
+
+# Tolérances de détection (géométrie)
+detection:
+  # Distance maximale entre l'emprise d'une ouverture et le contour d'une pièce
+  tolerance_contact_m: 0.05
+  # Part minimale de la largeur de l'ouverture en contact avec le contour de la pièce
+  ratio_contact_min: 0.5
+  # Écart toléré entre la surface géométrique et la Qto IFC avant alerte orange
+  ecart_qto_tolerance_pct: 1.0
