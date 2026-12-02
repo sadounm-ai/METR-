@@ -11,3 +11,4 @@ frontend/dist/
 benchmark/rapports/
 samples/scans/*.jpg
 samples/scans/*.pdf
+**/.cache/

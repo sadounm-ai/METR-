@@ -15,7 +15,7 @@ Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 | 2 – PDF vectoriel | extraction des traits, courbes, aplats et textes ; échelle (cartouche, cotes, calage sur deux points) ; détection des pièces, murs et baies ; calques affichables | ✅ recetté sur 3 plans de synthèse (plans réels attendus) |
 | 3 – Corrections et exports | édition des pièces, baies et murs avec annuler/rétablir ; quantités forcées et sans géométrie ; Excel avec formules ; plan de repérage PDF ; CSV, JSON | ✅ recetté |
 | 4 – Assistant et DPGF | import DPGF (Excel/CSV), rattachement proposé puis validé, assistant IA par outils journalisés (Claude ou Ollama), actions hors ligne, duplication complète | ✅ recetté sur 3 DPGF de synthèse (DPGF réel attendu) |
-| 5 – DWG et plans scannés | | à faire |
+| 5 – DWG et plans scannés | DXF (calques, blocs, unités), DWG via ODA File Converter, images et PDF scannés (vectorisation OpenCV, OCR Tesseract facultatif, lecture par l'IA en option), indice de confiance | ✅ recetté sur 6 scans de synthèse + 1 DXF (scans réels attendus) |
 | 6 – Extensions | | à faire |
 
 ## Installation et lancement
@@ -142,6 +142,23 @@ Onglet **Assistant** du panneau de droite.
   `ant auth login`. En cas de refus de sécurité, l'API bascule automatiquement sur un autre modèle (paramètre
   `fallbacks`). **Ollama** : `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=<un modèle qui gère les outils>` ; tout reste local.
 
+### Plans scannés, images, DXF et DWG (lot 5)
+- **Image (JPG, PNG) ou PDF scanné** : reconnu automatiquement (page faite d'une image). Les murs sont vectorisés
+  (traits épais, aplats), les traits fins servent aux cotes, vitrages et battants, les textes sont lus par
+  **Tesseract** s'il est installé (noms de pièces, surfaces, cotes, cartouche). Bandeau : « Scan 300 dpi · OCR : n
+  textes ». Sans OCR, les pièces sont nommées « Local n » et l'échelle est à caler (bouton 📏). Avec l'assistant IA
+  activé, **Lire avec l'IA** envoie l'image réduite du plan au modèle pour lire les noms et l'échelle (action
+  volontaire, journalisée).
+- **DXF** : lu tel quel (échelle 1 dans ses unités). Les calques de murs sont reconnus par leur nom (`mur`,
+  `cloison`, `A-WALL`…, liste dans `commun.yaml`) ; sinon une question demande lesquels choisir, et le bouton
+  « Modifier » du bandeau permet de les changer.
+- **DWG** : converti en DXF à l'import par **ODA File Converter** (gratuit, à installer ; chemin dans
+  `ODA_CONVERTER_PATH`). Sans l'outil, le fichier est marqué « à traiter manuellement » avec la marche à suivre
+  (ou exportez un DXF depuis le logiciel de CAO).
+
+Installation facultative sous Windows : Tesseract (« Tesseract at UB Mannheim », cocher le français) et ODA File
+Converter ; renseigner `TESSERACT_PATH` et `ODA_CONVERTER_PATH` dans `.env`. L'image Docker inclut Tesseract.
+
 ## Règles de métré
 Fichiers YAML dans `rules/`, chargés et validés au démarrage (une erreur de formule ou de seuil empêche le démarrage
 avec un message explicite) :
@@ -168,8 +185,11 @@ Le second script compare le métré de `samples/ifc/logement_exemple.ifc` au mé
 .venv/bin/python benchmark/banc_precision.py
 ```
 Il lit `benchmark/reference.xlsx` (onglet `plans` : fichier, page, échelle connue ; onglet `pieces` : fichier, page,
-pièce, surface manuelle), importe chaque plan de `samples/pdf/reference/` (ou `--dossier`), compare et écrit
-`benchmark/rapports/banc_precision.html`. **Pour vos plans réels** : déposez les PDF dans un dossier, complétez un
+pièce, surface manuelle), importe chaque plan (PDF, scans JPEG/PDF, DXF) trouvé dans `samples/pdf/reference/`,
+`samples/scans/`, `samples/dxf/` (ou `--dossier`, répétable ; `--filtre` pour une partie), compare et écrit
+`benchmark/rapports/banc_precision.html`. Critères : écart global ≤ 3 % (vectoriel, DXF) ou ≤ 5 % (scan), ≥ 90 % des
+pièces ; le rapport indique aussi le taux de noms lus. Les scans de test sont régénérés s'ils manquent
+(`samples/scans/generer_scans.py`). **Pour vos plans réels** : déposez les PDF dans un dossier, complétez un
 `reference.xlsx` au même format et lancez `banc_precision.py --reference … --dossier …`.
 
 **Banc de rattachement DPGF** (recette du lot 4) : `.venv/bin/python benchmark/banc_rattachement.py` lit

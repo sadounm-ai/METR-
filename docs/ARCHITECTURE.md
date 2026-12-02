@@ -43,6 +43,18 @@ rules/*.yaml      règles par lot (aucun seuil dans le code)
    questions par page. Une page sans échelle ou en échec passe en « échelle à caler » ou « à traiter manuellement ».
 4. `detection/plan_vectoriel` ne travaille qu'en mètres sur des lignes : il servira tel quel aux DXF (lot 5).
 
+## Formats de plans (lot 5)
+```
+PDF vectoriel ─► pdf/extraction ─┐
+Image / PDF scanné ─► raster/lecteur (OpenCV, OCR) ─┼─► importers/sources.Source (primitives en points de page)
+DWG ─► dxf/conversion (ODA) ─► DXF ─► dxf/lecteur ─┘          │
+                                                     échelle (cartouche, cotes, unités DXF, calage)
+                                                              ▼
+                                         detection/plan_vectoriel (commune) ─► pdf/service.analyser_page
+```
+Les extractions de scans sont mises en cache (`.cache/` à côté du fichier). `importers/rendu.py` produit l'image de
+fond de la visionneuse pour chaque format ; `assistant/vision.py` lit un scan par un modèle de vision sur demande.
+
 ## Correction et export (lot 3)
 Une correction (`api/edition.py`) ouvre une `edition.service.Transaction`, modifie pièces/baies/murs, puis
 `valider()` : enregistre l'état avant/après dans la table `edition`, recalcule les liens baie ↔ pièce de la page,
