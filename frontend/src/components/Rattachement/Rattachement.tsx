@@ -8,10 +8,11 @@ export default function Rattachement({ projetId, version, onModifie }: { projetI
   const [articles, setArticles] = useState<ArticleDpgf[]>([]);
   const [message, setMessage] = useState("");
   const [occupe, setOccupe] = useState(false);
+  const [seuil, setSeuil] = useState<number | null>(null); // % : rules/commun.yaml (comparaison.seuil_ecart_pct)
 
   const charger = useCallback(async () => {
-    const [r, a] = await Promise.all([api.rattachements(projetId), api.articlesDpgf(projetId)]);
-    setLignes(r); setArticles(a);
+    const [r, a, c] = await Promise.all([api.rattachements(projetId), api.articlesDpgf(projetId), api.comparaison(projetId)]);
+    setLignes(r); setArticles(a); setSeuil(c.seuil_pct);
   }, [projetId]);
   useEffect(() => { charger(); }, [charger, version]);
 
@@ -53,7 +54,7 @@ export default function Rattachement({ projetId, version, onModifie }: { projetI
                   <small className="meta" title={l.justification}>{l.score !== null && l.article ? `score ${nombre(l.score)} · ` : ""}{l.justification}{l.acteur === "assistant" ? " (assistant)" : ""}</small>
                 </td>
                 <td className="num">{nombre(l.article?.quantite_client)}</td>
-                <td className={`num ${ecart !== null && Math.abs(ecart) > 0.05 ? "erreur" : ""}`}>{ecart === null ? "—" : `${ecart > 0 ? "+" : ""}${nombre(ecart * 100, 1)} %`}</td>
+                <td className={`num ${ecart !== null && seuil !== null && Math.abs(ecart) * 100 > seuil ? "erreur" : ""}`}>{ecart === null ? "—" : `${ecart > 0 ? "+" : ""}${nombre(ecart * 100, 1)} %`}</td>
                 <td>{l.statut ?? "—"}</td>
                 <td className="actions">
                   <button disabled={occupe || !l.article || l.statut === "validé"} onClick={() => faire(() => api.validerRattachement(projetId, l.regle_code), "Rattachement validé.")}>Valider</button>

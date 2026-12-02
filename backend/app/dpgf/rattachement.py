@@ -106,6 +106,9 @@ def scorer(regle: RegleDef, article: ArticleCandidat, voc: RattachementCommunDef
     communs = mots_regle & _mots(article.libelle, vides)
     c_texte = len(communs) / len(mots_regle) if mots_regle else 0.0
     motifs.append(f"libellé {round(100 * c_texte)} % commun")
+    if cible.support is None and not communs:
+        # sans support déclaré, l'unité seule ne suffit pas : il faut au moins un mot en commun
+        return Evaluation(article, 0.0, "aucun mot commun et support non déclaré ✗")
 
     score = p["support"] * c_support + p["type_piece"] * c_type + p["unite"] * c_unite + p["texte"] * c_texte
     return Evaluation(article, round(score, 4), " · ".join(motifs))

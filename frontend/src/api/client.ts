@@ -26,7 +26,7 @@ export interface Ligne {
   formule_detail: string; forcee: boolean; commentaire: string; confiance: Confiance; article_dpgf_defaut: string;
   article_dpgf: string;
   regle_code: string; piece_id: number | null; piece_nom: string; piece_numero: string; logement: string;
-  niveau: string; ouverture_id: number | null; page_id: number | null; source: string;
+  niveau: string; ouverture_id: number | null; page_id: number | null; source: string; mur_id: number | null;
 }
 export type Confiance = "vert" | "orange" | "rouge";
 export interface Question {
@@ -37,10 +37,12 @@ export interface PieceGeo {
   id: number; nom: string; numero: string; logement: string; type: string | null; hsp: number | null; source: string;
   confiance: Confiance; surface: number; perimetre: number; contour: [number, number][]; centre: [number, number];
   alertes: Record<string, string>; hsp_source: string; ouvertures: number[];
+    revetement_sol: string; revetement_propose: boolean;
 }
 export interface Geometries {
   page: { id: number; libelle: string; type: string; echelle: number | null; matrice: number[] | null;
     statut: string; infos: InfosPage };
+  revetements_sol: string[];
   pieces: PieceGeo[];
   murs: { id: number; type: string; epaisseur: number | null; longueur: number | null; source: string;
     contour: [number, number][] }[];
@@ -86,7 +88,33 @@ const json = (methode: string, corps: unknown): RequestInit => ({
   method: methode, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps),
 });
 
+export interface LigneChiffrage {
+  lot: string; chapitre: string; article: string; ouvrage: string; unite: string; quantite: number;
+  pu: number | null; source_pu: "saisi" | "bibliothèque" | "DPGF" | "manquant"; detail_pu: string; montant: number | null; regles: string[];
+}
+export interface Chiffrage {
+  lignes: LigneChiffrage[]; chapitres: { lot: string; chapitre: string; montant: number }[];
+  lots: { lot: string; montant: number }[]; total_ht: number; pu_manquants: string[];
+}
+export interface LigneComparaison {
+  article: string; ouvrage: string; unite: string; chapitre: string; quantite_dpgf: number | null;
+  quantite_metre: number | null; ecart: number | null; ecart_pct: number | null; hors_seuil: boolean; statut: string;
+}
+export interface Comparaison { seuil_pct: number; lignes: LigneComparaison[]; hors_seuil: number }
+export type Anneau = [number, number][];
+export interface Maquette3d {
+  niveaux: { page_id: number; libelle: string; altitude: number }[];
+  pieces: { id: number; nom: string; numero: string; page_id: number; type: string | null; hsp: number; contour: Anneau; trous: Anneau[]; confiance: Confiance; lignes: number[] }[];
+  murs: { id: number; nom: string; type: string; page_id: number; hauteur: number; contour: Anneau; lignes: number[] }[];
+  ouvertures: { id: number; nom: string; type: string; page_id: number; allege: number; hauteur: number | null; contour: Anneau }[];
+}
+
 export const api = {
+  chiffrage: (id: number) => appel<Chiffrage>(`/api/projets/${id}/chiffrage`),
+  saisirPu: (id: number, article: string, ouvrage: string, pu: number | null) =>
+    appel<{ ok: boolean }>(`/api/projets/${id}/chiffrage/prix`, json("PUT", { article, ouvrage, pu })),
+  comparaison: (id: number) => appel<Comparaison>(`/api/projets/${id}/comparaison`),
+  maquette3d: (id: number) => appel<Maquette3d>(`/api/projets/${id}/maquette3d`),
   config: () => appel<{ llm_enabled: boolean; llm_model: string | null; llm_provider: string | null }>("/api/config"),
   regles: () => appel<{ lots: Record<string, { lot: string; description: string;
     regles: { code: string; ouvrage: string; unite: string; portee: string }[] }> }>("/api/regles"),
@@ -97,10 +125,11 @@ export const api = {
   dupliquer: (id: number) => appel<Projet>(`/api/projets/${id}/dupliquer`, { method: "POST" }),
   archiver: (id: number, archive = true) => appel<Projet>(`/api/projets/${id}/archiver?archive=${archive}`, { method: "POST" }),
   fichiers: (id: number) => appel<Fichier[]>(`/api/projets/${id}/fichiers`),
-  importer: (id: number, fichiers: FileList | File[], niveau: string) => {
+  importer: (id: number, fichiers: FileList | File[], niveau: string, type = "") => {
     const fd = new FormData();
     Array.from(fichiers).forEach((f) => fd.append("fichiers", f));
     fd.append("niveau", niveau);
+    if (type) fd.append("type", type);
     return appel<ResultatImport>(`/api/projets/${id}/fichiers`, { method: "POST", body: fd });
   },
   classer: (fichierId: number, niveau: string) => appel<Fichier>(`/api/fichiers/${fichierId}`, json("PATCH", { niveau })),
@@ -123,7 +152,7 @@ export const api = {
   // Édition du plan (lot 3) — coordonnées en mètres
   creerPiece: (pageId: number, d: { contour: [number, number][]; nom: string; type?: string; hsp?: number }) =>
     appel<{ id: number }>(`/api/pages/${pageId}/pieces`, json("POST", d)),
-  modifierPiece: (id: number, d: Partial<{ contour: [number, number][]; nom: string; numero: string; type: string; hsp: number }>) =>
+  modifierPiece: (id: number, d: Partial<{ contour: [number, number][]; nom: string; numero: string; type: string; hsp: number; revetement_sol: string }>) =>
     appel<{ id: number }>(`/api/pieces/${id}`, json("PATCH", d)),
   supprimerPiece: (id: number) => appel<unknown>(`/api/pieces/${id}`, { method: "DELETE" }),
   creerOuverture: (pageId: number, d: { type: string; position: [number, number]; largeur: number; hauteur: number; allege?: number }) =>

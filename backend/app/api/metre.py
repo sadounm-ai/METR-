@@ -89,7 +89,8 @@ def _coords(texte: str) -> list[list[float]]:
 
 
 @router.get("/pages/{page_id}/geometries")
-def geometries(page_id: int, s: Session = Depends(get_session)):
+def geometries(page_id: int, s: Session = Depends(get_session), cat=Depends(catalogue)):
+    sols = cat.commun.revetements_sol
     page = s.get(PagePlan, page_id)
     if page is None:
         raise HTTPException(404, "Page introuvable")
@@ -107,8 +108,12 @@ def geometries(page_id: int, s: Session = Depends(get_session)):
             "confiance": p.confiance, "surface": g.area, "perimetre": g.length, "contour": _coords(p.geometrie),
             "centre": [g.representative_point().x, g.representative_point().y],
             "alertes": (p.attributs or {}).get("alertes", {}), "hsp_source": (p.attributs or {}).get("hsp_source", ""),
-            "ouvertures": ouv_par_piece.get(p.id, [])})
+            "ouvertures": ouv_par_piece.get(p.id, []),
+            "revetement_sol": (p.attributs or {}).get("revetement_sol")
+            or sols.par_defaut.get(p.type or cat.commun.type_piece_par_defaut, ""),
+            "revetement_propose": not (p.attributs or {}).get("revetement_sol")})
     return {
+        "revetements_sol": sols.revetements,
         "page": {"id": page.id, "libelle": page.libelle, "type": page.fichier.type, "echelle": page.echelle,
                  "matrice": page.matrice_transformation, "statut": page.statut_detection, "infos": page.infos or {}},
         "pieces": out_pieces,

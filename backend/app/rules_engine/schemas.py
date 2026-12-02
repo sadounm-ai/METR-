@@ -145,6 +145,11 @@ class SolsDef(BaseModel):
     par_defaut: dict[Literal["seche", "humide"], str]
 
 
+class Visionneuse3dDef(BaseModel):
+    epaisseur_dalle_m: float = 0.20
+    ordre_niveaux: list[str] = []
+
+
 class ComparaisonDef(BaseModel):
     seuil_ecart_pct: float = Field(gt=0)
 
@@ -159,6 +164,7 @@ class CommunDef(BaseModel):
     rattachement: RattachementCommunDef
     revetements_sol: SolsDef
     comparaison: ComparaisonDef
+    visionneuse_3d: Visionneuse3dDef = Visionneuse3dDef()
 
 
 class Catalogue(BaseModel):

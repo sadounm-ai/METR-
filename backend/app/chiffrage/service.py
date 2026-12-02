@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.journal import journaliser
-from app.dpgf.rattachement import ArticleCandidat, _unites_compatibles, scorer
+from app.dpgf.rattachement import ArticleCandidat, _mots, _unites_compatibles, scorer
 from app.dpgf.service import REJETE, articles_du_projet, articles_valides
 from app.exports.donnees import rassembler
 from app.importers.dpgf.lecteur import lire_dpgf
@@ -87,7 +87,11 @@ def _prix_bibliotheque(lc: LigneChiffrage, regle: RegleDef | None, biblio: list[
     if regle is None:
         return None
     voc = catalogue.commun.rattachement
-    notes = [(scorer(regle, ArticleCandidat(p.id, p.code, p.libelle, p.unite), voc), p) for p in biblio]
+    # Un prix n'est repris que si son libellé partage au moins un mot significatif avec l'ouvrage : le score seul
+    # (unité + support non déclaré) suffirait à apparier « Fenêtres » et « Cloison plâtre », tous deux en m².
+    mots = _mots(regle.ouvrage + " " + lc.ouvrage + " " + " ".join(regle.rattachement.mots_cles), set(voc.mots_vides))
+    notes = [(scorer(regle, ArticleCandidat(p.id, p.code, p.libelle, p.unite), voc), p) for p in biblio
+             if mots & _mots(p.libelle, set(voc.mots_vides))]
     notes = [(e, p) for e, p in notes if e.score >= voc.seuil_proposition]
     if not notes:
         return None

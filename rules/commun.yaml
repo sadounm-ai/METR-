@@ -107,6 +107,7 @@ rattachement:
     plinthes: [plinthe]
     facades: [facade, ravalement, exterieur]
     sols: [sol, parquet, carrelage, revetement de sol, moquette, resine]
+    fenetres: [fenetre, chassis, baie vitree, menuiserie exterieure, menuiseries exterieures]
   types_piece:
     seche: [piece seche, pieces seches, local sec, locaux secs, piece de vie, sejour, chambre, degagement]
     humide: [piece humide, local humide, locaux humides, piece d eau, salle de bain, salles de bains, salle d eau,
@@ -123,3 +124,8 @@ revetements_sol:
 # Comparaison avec le DPGF du client : écart signalé au-delà de ce pourcentage
 comparaison:
   seuil_ecart_pct: 5.0
+
+# Visionneuse 3D (affichage seulement, n'entre dans aucune quantité) : niveaux empilés hauteur + dalle
+visionneuse_3d:
+  epaisseur_dalle_m: 0.20
+  ordre_niveaux: [Sous-sol, RDC, R+1, R+2, R+3, R+4, Combles, Toiture]

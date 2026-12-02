@@ -23,10 +23,11 @@ export default function Inspecteur({ geo, selection, occupe, onEnregistrer, onSu
 
   useEffect(() => {
     setErreur("");
-    if (piece) setF({ nom: piece.nom, numero: piece.numero, type: piece.type ?? "seche", hsp: nombre(piece.hsp) });
+    if (piece) setF({ nom: piece.nom, numero: piece.numero, type: piece.type ?? "seche", hsp: nombre(piece.hsp),
+      revetement_sol: piece.revetement_sol });
     else if (baie) setF({ type: baie.type, largeur: nombre(baie.largeur), hauteur: nombre(baie.hauteur), allege: nombre(baie.allege) });
     else setF({});
-  }, [selection?.genre, selection?.id, piece?.hsp, piece?.nom, baie?.largeur, baie?.hauteur]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selection?.genre, selection?.id, piece?.hsp, piece?.nom, piece?.revetement_sol, baie?.largeur, baie?.hauteur]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!selection || (!piece && !baie && !mur)) return null;
 
@@ -38,6 +39,8 @@ export default function Inspecteur({ geo, selection, occupe, onEnregistrer, onSu
         const n = lireNombre(v);
         if (n === null) return setErreur(`Valeur invalide : ${k}`);
         champs[k] = n;
+      } else if (k === "revetement_sol" && piece?.revetement_propose && v === piece.revetement_sol) {
+        continue; // revêtement proposé non modifié : il continue de suivre le type sec/humide
       } else champs[k] = v;
     }
     onEnregistrer(champs);
@@ -58,6 +61,11 @@ export default function Inspecteur({ geo, selection, occupe, onEnregistrer, onSu
         <label>Type<select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
           <option value="seche">Pièce sèche</option><option value="humide">Pièce humide</option></select></label>
         {champ("hsp", "HSP (m)")}
+        <label title={piece.revetement_propose ? "Proposé selon le type sec/humide (commun.yaml) : à confirmer" : "Choisi par l'utilisateur"}>
+          Revêtement de sol{piece.revetement_propose ? " (proposé)" : ""}
+          <select value={f.revetement_sol} onChange={(e) => setF({ ...f, revetement_sol: e.target.value })}>
+            {geo.revetements_sol.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select></label>
         <p className="aide">Glissez les sommets pour corriger le contour ; double-clic sur la pièce : ajouter un sommet ; Alt+clic sur un sommet : le supprimer.</p>
       </>}
       {baie && <>

@@ -114,3 +114,21 @@ def test_excel_pu_et_montants(client, projet, tmp_path, recalculer):
         assert (r[5].value or 0) == pytest.approx(l["montant"] or 0, abs=0.005)
     total = next(r[5].value for r in ws.iter_rows(min_row=6) if r[1].value == "TOTAL GÉNÉRAL HT")
     assert total == pytest.approx(c["total_ht"], abs=0.01)
+
+
+def test_pas_de_pu_sans_rapport(client, ifc_exemple, tmp_path):
+    """Un article de même unité mais sans aucun mot commun ne donne pas son PU (fenêtres ≠ cloison plâtre)."""
+    pid = client.post("/api/projets", json={"nom": "Faux ami", "lots": ["menuiseries_exterieures"]}).json()["id"]
+    with open(ifc_exemple, "rb") as fh:
+        client.post(f"/api/projets/{pid}/fichiers", files=[("fichiers", ("l.ifc", fh.read(), "x"))])
+    client.post(f"/api/projets/{pid}/metre/calculer")
+    for nom, lignes in (("prix_cloisons.xlsx", [("06.01.01", "Cloison plâtre 72/48", "m2", 42.0)]),
+                        ("prix_menuiseries.xlsx", [("PX-500", "Fenêtre PVC, surface de baie", "m2", 410.0)])):
+        biblio = ecrire_bibliotheque(tmp_path / nom, lignes)
+        client.post(f"/api/projets/{pid}/fichiers", data={"type": "prix"},
+                    files=[("fichiers", (biblio.name, biblio.read_bytes(), "x"))])
+        if nom == "prix_cloisons.xlsx":
+            l = par_ouvrage(client.get(f"/api/projets/{pid}/chiffrage").json())["Fenêtres (surface de baie)"]
+            assert l["pu"] is None and l["source_pu"] == "manquant"
+    l = par_ouvrage(client.get(f"/api/projets/{pid}/chiffrage").json())["Fenêtres (surface de baie)"]
+    assert l["pu"] == 410.0 and "PX-500" in l["detail_pu"]

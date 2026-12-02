@@ -9,7 +9,7 @@ regles:
     filtre_ouvertures: {type: fenetre}
     formule: "1"
     article_dpgf_defaut: "04.01.01"
-    rattachement: {mots_cles: [fenetre]}
+    rattachement: {support: fenetres, mots_cles: [fenetre]}
   - code: menuiseries_ext.fenetres_surface
     ouvrage: "Fenêtres (surface de baie)"
     unite: m2
@@ -18,4 +18,4 @@ regles:
     filtre_ouvertures: {type: fenetre}
     formule: "largeur * hauteur"
     article_dpgf_defaut: "04.01.02"
-    rattachement: {mots_cles: [fenetre]}
+    rattachement: {support: fenetres, mots_cles: [fenetre]}
