@@ -43,3 +43,40 @@ detection:
   ratio_contact_min: 0.5
   # Écart toléré entre la surface géométrique et la Qto IFC avant alerte orange
   ecart_qto_tolerance_pct: 1.0
+
+# Détection sur plans vectoriels (PDF ; DXF au lot 5). Valeurs à ajuster selon les habitudes de dessin.
+detection_plan:
+  # Traits retenus comme murs : épaisseur de trait minimale (points PDF) ...
+  epaisseur_trait_mur_min_pt: 0.5
+  # ... ou calques (OCG) dont le nom contient l'un de ces mots (insensible casse/accents)
+  calques_murs: [mur, wall, cloison, voile, maconnerie, a-wall]
+  # ... ou remplissages sombres (poché) : luminosité maximale du gris de remplissage (0 noir, 1 blanc)
+  luminosite_poche_max: 0.75
+  # Accrochage des extrémités de traits (m)
+  tolerance_accrochage_m: 0.01
+  # Largeur d'une baie que l'on referme pour isoler les pièces (m)
+  largeur_baie_min_m: 0.40
+  largeur_baie_max_m: 3.00
+  # Une face plus mince que ceci (2 × surface / périmètre) et sans étiquette est un mur (m)
+  epaisseur_mur_max_m: 0.50
+  # Une face sans étiquette plus petite que ceci est ignorée (gaine, trémie de détail) (m²)
+  surface_piece_min_m2: 0.80
+  # Écart toléré entre la surface affichée sur le plan et la surface détectée avant alerte orange (%)
+  ecart_etiquette_surface_pct: 3.0
+  # Échelles reconnues dans un texte isolé « 1/50 » (un texte « Échelle 1/xx » est toujours reconnu)
+  echelles_courantes: [10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000]
+  # Cotes : nombre minimal de cotes concordantes et écart toléré entre elles pour déduire l'échelle
+  cotes_votes_min: 3
+  cotes_ecart_max_pct: 1.5
+  # Désaccord toléré entre l'échelle du cartouche et celle des cotes avant question (%)
+  echelle_desaccord_max_pct: 2.0
+  # Type de mur selon l'épaisseur détectée (premier type dont l'épaisseur maximale convient)
+  types_murs:
+    - {nom: Cloison, epaisseur_max_m: 0.12}
+    - {nom: Mur, epaisseur_max_m: 0.50}
+
+# Valeurs proposées (jamais appliquées en silence : confiance rouge + question à l'utilisateur)
+valeurs_proposees:
+  hauteur_porte_m: 2.04
+  hauteur_fenetre_m: 1.25
+  allege_fenetre_m: 0.95

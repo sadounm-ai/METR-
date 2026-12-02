@@ -59,11 +59,47 @@ class DetectionDef(BaseModel):
     ecart_qto_tolerance_pct: float = Field(ge=0)
 
 
+class TypeMurDef(BaseModel):
+    nom: str
+    epaisseur_max_m: float = Field(gt=0)
+
+
+class DetectionPlanDef(BaseModel):
+    epaisseur_trait_mur_min_pt: float = Field(gt=0)
+    calques_murs: list[str] = Field(default_factory=list)
+    luminosite_poche_max: float = Field(ge=0, le=1)
+    tolerance_accrochage_m: float = Field(gt=0)
+    largeur_baie_min_m: float = Field(gt=0)
+    largeur_baie_max_m: float = Field(gt=0)
+    epaisseur_mur_max_m: float = Field(gt=0)
+    surface_piece_min_m2: float = Field(ge=0)
+    ecart_etiquette_surface_pct: float = Field(ge=0)
+    echelles_courantes: list[int]
+    cotes_votes_min: int = Field(ge=1)
+    cotes_ecart_max_pct: float = Field(gt=0)
+    echelle_desaccord_max_pct: float = Field(gt=0)
+    types_murs: list[TypeMurDef] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _baies(self):
+        if self.largeur_baie_min_m >= self.largeur_baie_max_m:
+            raise ValueError("largeur_baie_min_m doit être inférieure à largeur_baie_max_m")
+        return self
+
+
+class ValeursProposeesDef(BaseModel):
+    hauteur_porte_m: float = Field(gt=0)
+    hauteur_fenetre_m: float = Field(gt=0)
+    allege_fenetre_m: float = Field(ge=0)
+
+
 class CommunDef(BaseModel):
     hsp_par_defaut: float = Field(gt=0)
     type_piece_par_defaut: Literal["seche", "humide"]
     classification: dict[Literal["seche", "humide"], list[str]]
     detection: DetectionDef
+    detection_plan: DetectionPlanDef
+    valeurs_proposees: ValeursProposeesDef
 
 
 class Catalogue(BaseModel):
