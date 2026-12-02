@@ -6,7 +6,9 @@ sur `127.0.0.1:5173` (qui relaie `/api` vers le serveur). Base SQLite et fichier
 ```
 Navigateur (React + Konva)
   ProjetsPage ─ ProjetPage ─┬─ PlanViewer   : rendu PDF (PNG) ou plan IFC vectoriel, zoom, panoramique, plein écran
+                            ├─ Visionneuse3D : three.js (chargé à la demande), clic sur un volume = ses lignes
                             ├─ MetreTable   : lignes par ouvrage, sous-totaux, détail du calcul, forçage
+                            ├─ Rattachement, Chiffrage : DPGF, PU, comparaison
                             └─ AssistantPanel : questions sur données manquantes, journal
         │ REST /api
 FastAPI (backend/app)
@@ -14,7 +16,8 @@ FastAPI (backend/app)
   importers/      registry (types, refus EF-16), pdf/ (pages, rendu, extraction, analyse), ifc/ (lecteur + enregistrement)
   detection/      primitives, échelle, plan_vectoriel (pièces/murs/baies), classification, rattachement (Shapely)
   rules_engine/   chargement + validation des YAML, évaluateur de formules sûr
-  metre/          moteur (fonctions pures), service (calcul projet, forçages), questions (réponses)
+  metre/          moteur (fonctions pures ; portées pièce, baie, mur), service (calcul projet, forçages), questions
+  chiffrage/      bibliothèque de prix, PU (saisi > bibliothèque > DPGF), comparaison DPGF / métré
   edition/        corrections manuelles (Transaction : avant/après), annuler/rétablir, rattachement des baies
   exports/        donnees (métré organisé par pièce), excel (formules), reperage (PDF), CSV/JSON dans api/exports
   importers/dpgf  lecteur DPGF (structure lot/chapitre/article)
@@ -78,3 +81,15 @@ Panneau ─► POST /assistant/messages ─► assistant.service.converser
                                                         └► journal (acteur « assistant »)
 ```
 La boucle s'arrête sur une réponse finale, un refus, une réponse tronquée ou après `LLM_MAX_TOURS` tours.
+
+## Lot 6 : portées, chiffrage, 3D
+- **Moteur** : `calculer(regle, piece)` (pièce, ou baies par pièce), `calculer_ouverture(regle, baie)` (baie comptée
+  une fois), `calculer_mur(regle, mur)` (cloisons). Le service rattache les baies aux murs (lien IFC, sinon mur le
+  plus proche sur la même page) et choisit la hauteur des murs (maquette, sinon HSP contiguë, sinon HSP par défaut en
+  rouge). Clé d'une quantité forcée : (règle, pièce, baie, mur).
+- **Excel** : groupes « mur » (longueur d'axe, éventuellement `=longueur+baies`, hauteur), sous-lignes de déduction
+  par largeur, emprise et zone de hauteur ; constantes des règles écrites dans les formules.
+- **Chiffrage** : agrégation identique au récapitulatif Excel (article, désignation) ; PU de la bibliothèque par code
+  puis par le score de rattachement, avec au moins un mot commun ; montants arrondis comme `ROUND` d'Excel.
+- **3D** : `GET /api/projets/{id}/maquette3d` renvoie contours (m, Y vers le haut), hauteurs et identifiants des
+  lignes de métré de chaque volume ; niveaux empilés selon `commun.yaml` (`visionneuse_3d`).

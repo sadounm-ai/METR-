@@ -16,7 +16,7 @@ Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 | 3 – Corrections et exports | édition des pièces, baies et murs avec annuler/rétablir ; quantités forcées et sans géométrie ; Excel avec formules ; plan de repérage PDF ; CSV, JSON | ✅ recetté |
 | 4 – Assistant et DPGF | import DPGF (Excel/CSV), rattachement proposé puis validé, assistant IA par outils journalisés (Claude ou Ollama), actions hors ligne, duplication complète | ✅ recetté sur 3 DPGF de synthèse (DPGF réel attendu) |
 | 5 – DWG et plans scannés | DXF (calques, blocs, unités), DWG via ODA File Converter, images et PDF scannés (vectorisation OpenCV, OCR Tesseract facultatif, lecture par l'IA en option), indice de confiance | ✅ recetté sur 6 scans de synthèse + 1 DXF (scans réels attendus) |
-| 6 – Extensions | | à faire |
+| 6 – Extensions | lots Cloisons, Sols, Plinthes, Faïence, Menuiseries intérieures et extérieures ; revêtement de sol par pièce ; chiffrage avec bibliothèque de prix ; comparaison DPGF / métré ; visionneuse 3D | ✅ recetté (un jeu de tests par lot, tous verts) |
 
 ## Installation et lancement
 
@@ -159,15 +159,47 @@ Onglet **Assistant** du panneau de droite.
 Installation facultative sous Windows : Tesseract (« Tesseract at UB Mannheim », cocher le français) et ODA File
 Converter ; renseigner `TESSERACT_PATH` et `ODA_CONVERTER_PATH` dans `.env`. L'image Docker inclut Tesseract.
 
+### Autres lots, chiffrage, comparaison, 3D (lot 6)
+- **Lots** : à la création du projet, cochez les lots (peinture, cloisons, sols, plinthes, faïence, menuiseries
+  intérieures et extérieures). Les **cloisons** sont métrées par mur (longueur d'axe × hauteur − baies > 0,50 m²) :
+  hauteur de la maquette, sinon HSP la plus haute des pièces contiguës (indiquée dans le détail, confiance orange).
+  Les **menuiseries** sont comptées une fois par baie, regroupées par dimensions (« Bloc-porte 0,90 × 2,04 m »).
+- **Revêtement de sol** : proposé selon le type de pièce (humide → carrelage, sèche → sol souple, `commun.yaml`) ;
+  à changer dans l'inspecteur de la pièce (liste des revêtements de `commun.yaml`). Les trous du contour d'une pièce
+  (gaine, poteau) sont des **emprises** déduites des sols au-delà de 0,25 m².
+- **Bibliothèque de prix** : importez un Excel/CSV (code, désignation, unité, PU) en choisissant le type
+  « Bibliothèque de prix ». Elle sert à tous vos projets ; réimporter un fichier du même nom remplace ses prix.
+- **Chiffrage** (onglet « Chiffrage et comparaison ») : PU = PU saisi (cellule jaune) > bibliothèque (même code,
+  sinon libellé comparable) > PU du DPGF validé ; l'origine de chaque PU est affichée, un PU introuvable reste
+  « à saisir » (jamais inventé). Montants arrondis au centime comme Excel, sous-totaux par chapitre et par lot, total HT.
+  Les PU sont reportés dans le récapitulatif Excel.
+- **Comparaison DPGF** : quantité du DPGF client / quantité métrée par article rattaché (validé) ; écart signalé au-delà
+  de `comparaison.seuil_ecart_pct` (5 %), en rouge dans l'interface et dans l'Excel ; articles « non métrés » et
+  ouvrages « absents du DPGF » listés.
+- **Vue 3D** (bouton « Vue 3D » au-dessus du plan) : dalles des pièces (couleur sèche/humide), murs extrudés à leur
+  hauteur (cloisons métrées en ocre), baies ; niveaux empilés et masquables. Un clic sur un volume affiche ses lignes
+  de métré et filtre le tableau.
+
 ## Règles de métré
 Fichiers YAML dans `rules/`, chargés et validés au démarrage (une erreur de formule ou de seuil empêche le démarrage
 avec un message explicite) :
 - `rules/commun.yaml` : HSP proposée par défaut, mots-clés sèche/humide, tolérances de détection ;
 - `rules/peinture.yaml` : murs (périmètre × HSP − vides > 0,50 m²), plafonds (surface), boiseries de portes, pièces
-  sèches et humides séparées, article DPGF par défaut.
+  sèches et humides séparées, article DPGF par défaut ;
+- `rules/cloisons.yaml`, `sols.yaml`, `plinthes.yaml`, `faience.yaml`, `menuiseries_interieures.yaml`,
+  `menuiseries_exterieures.yaml` (lot 6) : **règles par défaut à valider selon le CCTP**.
 
-Variables utilisables dans `formule` : `surface`, `perimetre`, `hsp` ; pour `portee: ouverture` en plus
-`largeur`, `hauteur`, `allege`, `surface_ouverture`. Fonctions : `min`, `max`, `abs`, `round`.
+Portées (`portee`) et variables de `formule` :
+- `piece` : `surface`, `surface_brute` (avant emprises), `perimetre`, `hsp` ;
+- `ouverture` : en plus `largeur`, `hauteur`, `allege`, `surface_ouverture` ; `par_piece: false` = baie comptée une
+  seule fois (menuiseries) ;
+- `mur` : `longueur`, `hauteur`, `epaisseur`.
+
+`constantes` (ex. `hauteur_pose: 2.00`) s'utilisent dans la formule. Filtres : `filtre_pieces` (égalité, liste,
+`nom_contient`, `revetement_sol`), `filtre_ouvertures`, `filtre_murs` (`type_contient`, `epaisseur_max`, `_min`).
+Déductions : `objet: ouverture` (seuil en m², tableaux), `mesure: largeur` (seuil en m, plinthes), `objet: emprise`,
+`zone_hauteur: <constante>` (partie de la baie sous la hauteur de pose, faïence). Libellé d'ouvrage avec champs
+(`"Bloc-porte {largeur} × {hauteur} m"`) : comptage par dimension. Fonctions : `min`, `max`, `abs`, `round`.
 Ajouter un lot = ajouter un fichier YAML (+ ses tests), sans toucher au code.
 
 ## Tests et recette
@@ -199,6 +231,10 @@ déposez-le, ajoutez ses lignes attendues dans la référence et relancez.
 
 Performance : `.venv/bin/python benchmark/perf_a1.py` (A1 de 9 logements + 20 000 traits parasites).
 
+Recette du lot 6 : `test_recette_lot6.py` (chaque règle de chaque YAML a son test ; sur l'IFC d'exemple, tous lots
+confondus, chaque total égale le calcul à la main) ; jeux par lot dans `test_lots_extensions.py`, chiffrage
+`test_chiffrage.py`, comparaison `test_comparaison.py`, Excel multi-lots `test_export_lots.py`, 3D `test_maquette3d.py`.
+
 Recette du lot 3 : `test_recette_lot3.py` (une correction sur le plan modifie l'Excel ; chaque total du
 récapitulatif, recalculé par LibreOffice, égale la somme du détail, y compris après modification du détail). Les
 tests d'export utilisent LibreOffice (`soffice`) pour recalculer réellement les formules ; ils sont ignorés s'il est
@@ -210,9 +246,9 @@ absent.
 
 ## Arborescence
 ```
-backend/app/{api, core, models, importers/{pdf,ifc,dxf,image,dpgf}, detection, metre, rules_engine, assistant, exports}
+backend/app/{api, core, models, importers/{pdf,ifc,dxf,image,dpgf}, detection, metre, rules_engine, assistant, exports, chiffrage}
 backend/tests/          tests unitaires, d'intégration et de recette
-frontend/src/           pages, components/{PlanViewer, MetreTable, AssistantPanel}, api
+frontend/src/           pages, components/{PlanViewer, MetreTable, AssistantPanel, Rattachement, Chiffrage, Visionneuse3D}, api
 rules/                  règles YAML par lot
 samples/                fichiers d'exemple (et leurs scripts de génération)
 benchmark/              références de recette et banc de précision

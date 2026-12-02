@@ -144,3 +144,13 @@ def test_menuiseries_ifc(projet_ifc):
 def test_peinture_inchangee(projet_ifc):
     _, _, lignes = projet_ifc
     assert total(lignes, "peinture.murs.seches", "Chambre 1") == pytest.approx(28.854)
+
+
+@pytest.mark.parametrize("code,revetement", [("sols.carrelage", "carrelage"), ("sols.sol_souple", "sol souple"),
+                                             ("sols.parquet", "parquet"), ("sols.resine", "resine"),
+                                             ("sols.moquette", "moquette")])
+def test_sols_un_revetement_une_regle(catalogue, code, revetement):
+    piece = PieceCalc(1, "Bureau", 15.0, 16.0, 2.5, "seche", [], revetement_sol=revetement)
+    for autre in ("sols.carrelage", "sols.sol_souple", "sols.parquet", "sols.resine", "sols.moquette"):
+        lignes = calculer(regle(catalogue, autre), piece)
+        assert (lignes[0].quantite == pytest.approx(15.0)) if autre == code else lignes == []
