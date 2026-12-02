@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import catalogue, reglages
@@ -75,3 +76,62 @@ def detecter(page_id: int, s: Session = Depends(get_session), cat=Depends(catalo
     bilan = analyser_page(s, page, cat.commun, acteur="utilisateur")
     s.commit()
     return bilan
+
+
+@router.post("/{page_id}/vision")
+def vision(page_id: int, s: Session = Depends(get_session), cat=Depends(catalogue), cfg=Depends(reglages)):
+    """Lecture des étiquettes d'un plan scanné par l'IA (envoie l'image réduite du plan : action explicite)."""
+    from app.assistant.llm import ErreurLLM
+    from app.assistant.vision import lire_plan, preparer_image, textes_depuis_vision
+    from app.core.journal import journaliser
+    from app.importers.rendu import rendre
+    from app.models import AppelLlm
+    page = _page_pdf(s, page_id)
+    if not cfg.llm_enabled:
+        raise HTTPException(409, "Assistant IA désactivé (LLM_ENABLED=false) : aucune image n'est envoyée")
+    if (page.infos or {}).get("nature") != "scan":
+        raise HTTPException(409, "Réservé aux plans scannés (un plan vectoriel ou DXF porte déjà ses textes)")
+    png = rendre(page, 1.0, cfg.data_dir / "cache" / page.fichier.hash[:12], cat.commun.detection_plan)
+    image, cadre, taille = preparer_image(png)
+    try:
+        resultat, conso = lire_plan(cfg, image)
+    except ErreurLLM as exc:
+        raise HTTPException(502, str(exc)) from exc
+    infos = page.infos or {}
+    textes = textes_depuis_vision(resultat, cadre, taille, infos.get("largeur_pt", taille[0]),
+                                  infos.get("hauteur_pt", taille[1]))
+    page.infos = dict(infos) | {"textes_ia": textes}
+    s.add(AppelLlm(projet_id=page.fichier.projet_id, fournisseur=conso["fournisseur"], modele=conso["modele"],
+                   empreinte=conso["empreinte"], depuis_cache=conso["depuis_cache"],
+                   jetons_entree=conso.get("jetons_entree", 0), jetons_sortie=conso.get("jetons_sortie", 0),
+                   duree_s=conso.get("duree_s", 0.0), arret="vision"))
+    journaliser(s, acteur="assistant", action=f"lecture du plan par l'IA (page {page.num_page})",
+                projet_id=page.fichier.projet_id,
+                apres={"pieces_lues": len(resultat.get("pieces", [])), "echelle": resultat.get("echelle"),
+                       "image_envoyee_px": f"{len(image)} octets"})
+    s.flush()
+    bilan = analyser_page(s, page, cat.commun, acteur="assistant")
+    s.commit()
+    return {"pieces_lues": len(resultat.get("pieces", [])), "echelle_lue": resultat.get("echelle"), **bilan}
+
+
+class CalquesMurs(BaseModel):
+    calques: list[str]
+
+
+@router.post("/{page_id}/calques-murs")
+def calques_murs(page_id: int, d: CalquesMurs, s: Session = Depends(get_session), cat=Depends(catalogue)):
+    """DXF/DWG : choix des calques qui contiennent les murs, puis nouvelle détection."""
+    from app.core.journal import journaliser
+    from app.metre.questions import ReponseInvalide, _repondre_page
+    page = _page_pdf(s, page_id)
+    if page.fichier.type not in ("dxf", "dwg"):
+        raise HTTPException(400, "Réservé aux dessins DXF/DWG")
+    try:
+        avant, apres = _repondre_page(s, page, "calques", ", ".join(d.calques), cat.commun, "utilisateur")
+    except ReponseInvalide as exc:
+        raise HTTPException(422, str(exc)) from exc
+    journaliser(s, acteur="utilisateur", action=f"calques de murs (page {page.num_page})",
+                projet_id=page.fichier.projet_id, apres=apres)
+    s.commit()
+    return {"calques_murs": d.calques, "statut": page.statut_detection}

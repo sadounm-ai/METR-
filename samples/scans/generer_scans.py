@@ -46,6 +46,7 @@ def scanner(pdf: Path, sortie_png: Path, sortie_pdf: Path, angle: float = 0.6, g
 
 def generer(dossier_plans: Path = RACINE / "samples" / "pdf" / "reference", dossier: Path = ICI,
             reference: Path = RACINE / "benchmark" / "reference.xlsx") -> list[str]:
+    dossier.mkdir(parents=True, exist_ok=True)
     cl = openpyxl.load_workbook(reference)
     plans, pieces = cl["plans"], cl["pieces"]
     lignes_plans = [r for r in plans.iter_rows(min_row=2, values_only=True) if r[0]]

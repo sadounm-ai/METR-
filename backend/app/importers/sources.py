@@ -55,10 +55,23 @@ def extraire_source(page: PagePlan, p: DetectionPlanDef) -> Source:
     cache = _cache(fichier, page, "scan")
     if cache.exists():
         d = json.loads(cache.read_text(encoding="utf-8"))
-        return Source(primitives_depuis_dict(d["prim"]), "scan", None, d["tolerance_pt"], infos=d["infos"])
+        return _avec_vision(Source(primitives_depuis_dict(d["prim"]), "scan", None, d["tolerance_pt"],
+                                   infos=d["infos"]), infos)
     r = extraire_raster(Path(fichier.chemin), page.num_page, fichier.type, p)
     tolerance = TOLERANCE_SCAN_PX * 72.0 / r.dpi
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"prim": r.prim.en_dict(), "tolerance_pt": tolerance, "infos": r.infos},
                                 default=float), encoding="utf-8")  # types NumPy éventuels convertis
-    return Source(r.prim, "scan", None, tolerance, infos=r.infos)
+    return _avec_vision(Source(r.prim, "scan", None, tolerance, infos=r.infos), infos)
+
+
+def _avec_vision(src: Source, infos_page: dict) -> Source:
+    """Textes lus par le modèle de vision (action utilisateur) : ils remplacent les étiquettes de l'OCR ; les cotes
+    lues par l'OCR sont conservées."""
+    textes_ia = infos_page.get("textes_ia")
+    if textes_ia:
+        from app.detection.primitives import Texte
+        cotes = [t for t in src.prim.textes if t.texte.replace(",", "").replace(".", "").strip().isdigit()]
+        src.prim.textes = cotes + [Texte(**t) for t in textes_ia]
+        src.infos = src.infos | {"textes": "lus par l'IA (vision) + cotes OCR"}
+    return src

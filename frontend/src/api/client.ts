@@ -6,6 +6,8 @@ export interface Projet {
 export interface InfosPage {
   echelle_source?: string; echelle_confiance?: Confiance; echelle_message?: string; message?: string;
   largeur_pt?: number; hauteur_pt?: number; statistiques?: Record<string, number>;
+  nature?: "vectoriel" | "scan" | "dxf"; calques?: string[]; calques_murs?: string[];
+  source?: { dpi?: number; ocr?: boolean; mots_ocr?: number; unite?: string; textes?: string };
 }
 export interface Page {
   id: number; num_page: number; libelle: string; largeur: number | null; hauteur: number | null; statut_detection: string;
@@ -107,6 +109,8 @@ export const api = {
   calques: (pageId: number) => appel<Calques>(`/api/pages/${pageId}/calques`),
   calerEchelle: (pageId: number, corps: { echelle?: number; p1?: [number, number]; p2?: [number, number]; distance_m?: number }) =>
     appel<{ echelle: number; statut: string; pieces?: number }>(`/api/pages/${pageId}/echelle`, json("POST", corps)),
+  vision: (pageId: number) => appel<{ pieces_lues: number; echelle_lue: string | null; statut: string; pieces?: number }>(`/api/pages/${pageId}/vision`, { method: "POST" }),
+  calquesMurs: (pageId: number, calques: string[]) => appel<{ statut: string }>(`/api/pages/${pageId}/calques-murs`, json("POST", { calques })),
   detecter: (pageId: number) => appel<{ statut: string; pieces?: number }>(`/api/pages/${pageId}/detecter`, { method: "POST" }),
   calculer: (id: number) => appel<BilanCalcul>(`/api/projets/${id}/metre/calculer`, { method: "POST" }),
   lignes: (id: number) => appel<Ligne[]>(`/api/projets/${id}/metre`),

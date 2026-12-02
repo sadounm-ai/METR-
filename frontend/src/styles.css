@@ -160,3 +160,8 @@ a.bouton:hover { border-color: var(--accent); }
 .rattachement td:first-child { min-width: 220px; }
 .rattachement td:nth-child(2), .rattachement td:nth-child(4) { white-space: nowrap; }
 .rattachement td:nth-child(3) { min-width: 320px; }
+
+.etat-scan { display: inline-flex; gap: 6px; align-items: center; color: var(--discret); }
+.etat-scan button { font-size: 11px; padding: 1px 6px; }
+.badge.type-image { background: #ece3f6; color: #5b3a8a; }
+.badge.type-dxf, .badge.type-dwg { background: #e2ecf6; color: #1d4f7a; }

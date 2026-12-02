@@ -6,7 +6,7 @@ import AssistantPanel from "../components/AssistantPanel/AssistantPanel";
 import Rattachement from "../components/Rattachement/Rattachement";
 
 const NIVEAUX = ["", "Sous-sol", "RDC", "R+1", "R+2", "R+3", "R+4", "Combles", "Toiture"];
-const AFFICHABLES = new Set(["pdf", "cctp", "ifc"]);
+const AFFICHABLES = new Set(["pdf", "cctp", "ifc", "image", "dxf", "dwg"]);
 
 export interface PageSelection { page: Page; fichier: Fichier }
 

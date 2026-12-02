@@ -258,7 +258,11 @@ export default function PlanViewer({ projetId, selection, version, pieceActive, 
 
   const plat = (contour: Pt[]) => repere ? contour.flatMap(([x, y]) => repere.versMonde(x, y)) : [];
   const etat = geo?.page;
-  const echelleTexte = etat?.echelle ? `1/${nombre(etat.echelle, etat.echelle % 1 ? 1 : 0)}` : "inconnue";
+  const nature = etat?.infos.nature;
+  const echelleTexte = nature === "dxf" ? `dessin à l'échelle 1 (${etat?.infos.source?.unite ?? "?"})`
+    : etat?.echelle ? `1/${nombre(etat.echelle, etat.echelle % 1 ? 1 : 0)}` : "inconnue";
+  const [llmActif, setLlmActif] = useState(false);
+  useEffect(() => { api.config().then((c) => setLlmActif(c.llm_enabled)); }, []);
   const tailleTexte = 12;
   const pieceChoisie = edition && choix?.genre === "piece" ? geo?.pieces.find((p) => p.id === choix.id) : undefined;
 
@@ -344,7 +348,17 @@ export default function PlanViewer({ projetId, selection, version, pieceActive, 
       {selection && (
         <div className="visionneuse-etat">
           {estPdf && etat && <span className={`etat-echelle ${etat.infos.echelle_confiance ?? ""}`}
-            title={etat.infos.echelle_message ?? ""}>Échelle {echelleTexte}{etat.infos.echelle_source ? ` (${etat.infos.echelle_source})` : ""}</span>}
+            title={etat.infos.echelle_message ?? ""}>Échelle {echelleTexte}{etat.infos.echelle_source && nature !== "dxf" ? ` (${etat.infos.echelle_source})` : ""}</span>}
+          {nature === "scan" && <span className="etat-scan" title="Plan scanné : murs vectorisés, textes lus par OCR">
+            Scan {etat?.infos.source?.dpi ? `${nombre(etat.infos.source.dpi, 0)} dpi` : ""} · {etat?.infos.source?.textes ?? (etat?.infos.source?.ocr ? `OCR : ${etat.infos.source.mots_ocr ?? 0} textes` : "sans OCR")}
+            {llmActif && selection && <button disabled={occupe} title="Envoie l'image réduite du plan au modèle pour lire les noms de pièces et l'échelle"
+              onClick={() => action(async () => { const r = await api.vision(selection.page.id); return `IA : ${r.pieces_lues} étiquette(s) lue(s)${r.echelle_lue ? `, échelle ${r.echelle_lue}` : ""} ; détection : ${r.statut}.`; })}>Lire avec l'IA</button>}
+          </span>}
+          {nature === "dxf" && selection && <span className="etat-scan">Calques murs : {(etat?.infos.calques_murs ?? []).join(", ") || "aucun"}
+            <button disabled={occupe} onClick={() => {
+              const choix = window.prompt(`Calques contenant les murs, séparés par des virgules.\nCalques du dessin : ${(etat?.infos.calques ?? []).join(", ")}`, (etat?.infos.calques_murs ?? []).join(", "));
+              if (choix) action(async () => { const r = await api.calquesMurs(selection.page.id, choix.split(",").map((c) => c.trim()).filter(Boolean)); return `Calques de murs enregistrés ; détection : ${r.statut}.`; });
+            }}>Modifier</button></span>}
           {etat && <span>Détection : {etat.statut}{etat.infos.message ? ` – ${etat.infos.message}` : ""}</span>}
           <span className="calques">
             {CALQUES.filter(([c]) => estPdf || ["pieces", "murs", "baies"].includes(c)).map(([c, libelle]) => (
