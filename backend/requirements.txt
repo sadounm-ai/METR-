@@ -8,6 +8,7 @@ pyyaml>=6.0
 shapely>=2.0
 ifcopenshell>=0.8
 pymupdf>=1.24
+pymupdf-fonts>=1.0
 openpyxl>=3.1
 ezdxf>=1.3
 anthropic>=0.40
