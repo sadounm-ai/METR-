@@ -106,7 +106,7 @@ rattachement:
     portes: [porte, huisserie, boiserie, menuiserie interieure, menuiseries bois interieures, porte de distribution]
     plinthes: [plinthe]
     facades: [facade, ravalement, exterieur]
-    sols: [sol, parquet, carrelage, revetement de sol]
+    sols: [sol, parquet, carrelage, revetement de sol, moquette, resine]
   types_piece:
     seche: [piece seche, pieces seches, local sec, locaux secs, piece de vie, sejour, chambre, degagement]
     humide: [piece humide, local humide, locaux humides, piece d eau, salle de bain, salles de bains, salle d eau,
@@ -114,3 +114,12 @@ rattachement:
   # Mots ignorés dans la comparaison des libellés
   mots_vides: [de, des, du, la, le, les, l, d, sur, et, en, a, au, aux, pour, par, un, une, avec, dans, y, compris,
                ou, deux, "2", couche, couches, face, faces]
+
+# Revêtements de sol (lot sols) : liste proposée dans l'interface et revêtement proposé selon le type de pièce
+revetements_sol:
+  revetements: [carrelage, sol souple, parquet, resine, moquette]
+  par_defaut: {humide: carrelage, seche: sol souple}
+
+# Comparaison avec le DPGF du client : écart signalé au-delà de ce pourcentage
+comparaison:
+  seuil_ecart_pct: 5.0

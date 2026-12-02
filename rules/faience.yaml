@@ -1,0 +1,19 @@
+# Lot 08 – Faïence murale. Règles par défaut À VALIDER selon le CCTP (CDC §4).
+lot: "08 - Revêtements de sols"
+description: >
+  Faïence des salles d'eau = périmètre × hauteur de pose (bornée par la HSP) ; baies déduites pour leur partie
+  sous la hauteur de pose, au-delà de 0,50 m².
+regles:
+  - code: faience.murs.salles_d_eau
+    ouvrage: "Faïence murale des salles d'eau (hauteur de pose 2,00 m)"
+    unite: m2
+    filtre_pieces: {nom_contient: [salle de bain, salle d eau, sdb, sde, douche]}
+    constantes: {hauteur_pose: 2.00}
+    formule: "perimetre * min(hauteur_pose, hsp)"
+    deductions:
+      - objet: ouverture
+        types: [porte, fenetre]
+        seuil_m2: 0.50
+        zone_hauteur: hauteur_pose
+    article_dpgf_defaut: "08.04.01"
+    rattachement: {support: murs, type_piece: humide, mots_cles: [faience]}

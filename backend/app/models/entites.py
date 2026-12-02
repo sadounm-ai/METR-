@@ -146,6 +146,7 @@ class LigneMetre(Base):
     regle_id: Mapped[int] = mapped_column(ForeignKey("regle.id"))
     piece_id: Mapped[int | None] = mapped_column(ForeignKey("piece.id", ondelete="SET NULL"), nullable=True)
     ouverture_id: Mapped[int | None] = mapped_column(ForeignKey("ouverture.id", ondelete="SET NULL"), nullable=True)
+    mur_id: Mapped[int | None] = mapped_column(ForeignKey("mur.id", ondelete="SET NULL"), nullable=True)
     page_id: Mapped[int | None] = mapped_column(ForeignKey("page_plan.id", ondelete="SET NULL"), nullable=True)
     lot: Mapped[str] = mapped_column(String(100), default="")
     ouvrage: Mapped[str] = mapped_column(String(200), default="")

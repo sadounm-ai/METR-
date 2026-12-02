@@ -37,7 +37,7 @@ def _ligne_out(l: LigneMetre, regle: Regle, piece: Piece | None, page: PagePlan 
         regle_code=regle.code, piece_id=l.piece_id, piece_nom=piece.nom if piece else "",
         piece_numero=piece.numero if piece else "", logement=piece.logement if piece else "",
         niveau=(fichier.niveau or page.libelle) if fichier and page else "", ouverture_id=l.ouverture_id,
-        page_id=l.page_id, source=source)
+        page_id=l.page_id, source=source, mur_id=l.mur_id)
 
 
 @router.get("/projets/{projet_id}/metre", response_model=list[LigneOut])

@@ -1,0 +1,15 @@
+# Lot 08 – Plinthes. Règles par défaut À VALIDER selon le CCTP (CDC §4).
+lot: "08 - Revêtements de sols"
+description: Plinthes = périmètre de la pièce − largeur des portes.
+regles:
+  - code: plinthes.pieces
+    ouvrage: "Plinthes"
+    unite: ml
+    formule: "perimetre"
+    deductions:
+      - objet: ouverture
+        types: [porte]
+        mesure: largeur
+        seuil_m: 0.0
+    article_dpgf_defaut: "08.05.01"
+    rattachement: {support: plinthes}

@@ -207,6 +207,11 @@ def modifier_piece(t: Transaction, piece: Piece, champs: dict, commun: CommunDef
         alertes.pop("hsp", None)
         attributs["hsp_source"] = "saisie utilisateur"
         _clore_questions(t.s, [f"piece:{piece.id}:hsp"], "répondue")
+    if champs.get("revetement_sol") is not None:
+        choix = commun.revetements_sol.revetements
+        if champs["revetement_sol"] not in choix:
+            raise EditionInvalide(f"Revêtement de sol inconnu : choisir parmi {', '.join(choix)}")
+        attributs["revetement_sol"] = champs["revetement_sol"]
     attributs["alertes"] = alertes
     piece.attributs = attributs
     piece.confiance = confiance_depuis_alertes(alertes)

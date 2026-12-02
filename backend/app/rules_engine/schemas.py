@@ -7,21 +7,30 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.rules_engine.formule import variables_utilisees
 
-VARIABLES_PIECE = {"surface", "perimetre", "hsp"}
+VARIABLES_PIECE = {"surface", "surface_brute", "perimetre", "hsp"}
 VARIABLES_OUVERTURE = VARIABLES_PIECE | {"largeur", "hauteur", "allege", "surface_ouverture"}
+VARIABLES_OUVERTURE_UNIQUE = {"largeur", "hauteur", "allege", "surface_ouverture"}
+VARIABLES_MUR = {"longueur", "hauteur", "epaisseur"}
 
 
 class DeductionDef(BaseModel):
-    objet: Literal["ouverture"] = "ouverture"
+    """Vides déduits : baies (surface ou largeur) ou emprises fixes de la pièce (gaines, poteaux = trous)."""
+    objet: Literal["ouverture", "emprise"] = "ouverture"
     types: list[Literal["porte", "fenetre"]] = Field(default_factory=lambda: ["porte", "fenetre"])
-    seuil_m2: float = Field(ge=0)
+    mesure: Literal["surface", "largeur"] = "surface"
+    seuil_m2: float = Field(ge=0, default=0.0)
+    seuil_m: float = Field(ge=0, default=0.0)
     ajouter_tableaux: bool = False
     profondeur_tableaux_m: float | None = Field(default=None, gt=0)
+    # Faïence : seule la partie de la baie sous cette hauteur (nom d'une constante de la règle) est déduite
+    zone_hauteur: str | None = None
 
     @model_validator(mode="after")
     def _profondeur(self):
         if self.ajouter_tableaux and self.profondeur_tableaux_m is None:
             raise ValueError("ajouter_tableaux exige profondeur_tableaux_m")
+        if self.objet == "emprise" and self.mesure != "surface":
+            raise ValueError("une emprise se déduit en surface")
         return self
 
 
@@ -36,9 +45,13 @@ class RegleDef(BaseModel):
     code: str
     ouvrage: str
     unite: Literal["m", "m2", "m3", "ml", "U"]
-    portee: Literal["piece", "ouverture"] = "piece"
-    filtre_pieces: dict[str, str] = Field(default_factory=dict)
-    filtre_ouvertures: dict[str, str] = Field(default_factory=dict)
+    portee: Literal["piece", "ouverture", "mur"] = "piece"
+    # portée ouverture : false = chaque baie comptée une seule fois (menuiseries), true = une fois par pièce bordée
+    par_piece: bool = True
+    filtre_pieces: dict[str, str | list[str]] = Field(default_factory=dict)
+    filtre_ouvertures: dict[str, str | list[str] | float] = Field(default_factory=dict)
+    filtre_murs: dict[str, str | list[str] | float] = Field(default_factory=dict)
+    constantes: dict[str, float] = Field(default_factory=dict)
     formule: str
     deductions: list[DeductionDef] = Field(default_factory=list)
     article_dpgf_defaut: str = ""
@@ -47,7 +60,16 @@ class RegleDef(BaseModel):
 
     @model_validator(mode="after")
     def _formule(self):
-        autorisees = VARIABLES_PIECE if self.portee == "piece" else VARIABLES_OUVERTURE
+        if self.portee == "piece":
+            autorisees = VARIABLES_PIECE
+        elif self.portee == "mur":
+            autorisees = VARIABLES_MUR
+        else:
+            autorisees = VARIABLES_OUVERTURE if self.par_piece else VARIABLES_OUVERTURE_UNIQUE
+        autorisees = autorisees | set(self.constantes)
+        for d in self.deductions:
+            if d.zone_hauteur and d.zone_hauteur not in self.constantes:
+                raise ValueError(f"zone_hauteur « {d.zone_hauteur} » doit être une constante de la règle")
         inconnues = variables_utilisees(self.formule) - autorisees
         if inconnues:
             raise ValueError(f"variables non autorisées dans la formule : {', '.join(sorted(inconnues))} "
@@ -118,6 +140,15 @@ class RattachementCommunDef(BaseModel):
         return self
 
 
+class SolsDef(BaseModel):
+    revetements: list[str]
+    par_defaut: dict[Literal["seche", "humide"], str]
+
+
+class ComparaisonDef(BaseModel):
+    seuil_ecart_pct: float = Field(gt=0)
+
+
 class CommunDef(BaseModel):
     hsp_par_defaut: float = Field(gt=0)
     type_piece_par_defaut: Literal["seche", "humide"]
@@ -126,6 +157,8 @@ class CommunDef(BaseModel):
     detection_plan: DetectionPlanDef
     valeurs_proposees: ValeursProposeesDef
     rattachement: RattachementCommunDef
+    revetements_sol: SolsDef
+    comparaison: ComparaisonDef
 
 
 class Catalogue(BaseModel):

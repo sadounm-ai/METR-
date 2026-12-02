@@ -93,6 +93,7 @@ class LigneOut(BaseModel):
     ouverture_id: int | None
     page_id: int | None
     source: str
+    mur_id: int | None = None
 
 
 class LigneForcage(BaseModel):

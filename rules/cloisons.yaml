@@ -1,0 +1,18 @@
+# Lot 06 – Cloisons, doublages. Règles par défaut À VALIDER selon le CCTP (CDC §4).
+lot: "06 - Cloisons, doublages"
+description: >
+  Cloisons = longueur d'axe × hauteur, par type ; baies déduites au-delà de 0,50 m². Hauteur : celle du mur (IFC),
+  sinon la HSP la plus haute des pièces contiguës.
+regles:
+  - code: cloisons.distribution
+    ouvrage: "Cloisons de distribution (épaisseur ≤ 0,12 m)"
+    unite: m2
+    portee: mur
+    filtre_murs: {type_contient: cloison, epaisseur_max: 0.12}
+    formule: "longueur * hauteur"
+    deductions:
+      - objet: ouverture
+        types: [porte, fenetre]
+        seuil_m2: 0.50
+    article_dpgf_defaut: "06.01.01"
+    rattachement: {support: murs, mots_cles: [cloison, distribution]}

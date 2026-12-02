@@ -1,0 +1,12 @@
+# Lot 05 – Menuiseries intérieures. Comptage par type et dimension (CDC §4).
+lot: "05 - Menuiseries intérieures"
+regles:
+  - code: menuiseries_int.blocs_portes
+    ouvrage: "Bloc-porte {largeur} × {hauteur} m"
+    unite: U
+    portee: ouverture
+    par_piece: false
+    filtre_ouvertures: {type: porte}
+    formule: "1"
+    article_dpgf_defaut: "05.01.01"
+    rattachement: {support: portes, mots_cles: [bloc, porte]}

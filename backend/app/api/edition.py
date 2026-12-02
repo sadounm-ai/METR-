@@ -33,6 +33,7 @@ class PieceMaj(BaseModel):
     logement: str | None = None
     type: str | None = None
     hsp: float | None = None
+    revetement_sol: str | None = None
 
 
 class OuvertureIn(BaseModel):

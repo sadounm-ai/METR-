@@ -1,0 +1,21 @@
+# Lot 04 – Menuiseries extérieures. Comptage + surface de baie par type (CDC §4).
+lot: "04 - Menuiseries extérieures"
+regles:
+  - code: menuiseries_ext.fenetres_nombre
+    ouvrage: "Fenêtre {largeur} × {hauteur} m"
+    unite: U
+    portee: ouverture
+    par_piece: false
+    filtre_ouvertures: {type: fenetre}
+    formule: "1"
+    article_dpgf_defaut: "04.01.01"
+    rattachement: {mots_cles: [fenetre]}
+  - code: menuiseries_ext.fenetres_surface
+    ouvrage: "Fenêtres (surface de baie)"
+    unite: m2
+    portee: ouverture
+    par_piece: false
+    filtre_ouvertures: {type: fenetre}
+    formule: "largeur * hauteur"
+    article_dpgf_defaut: "04.01.02"
+    rattachement: {mots_cles: [fenetre]}

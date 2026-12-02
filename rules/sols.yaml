@@ -1,0 +1,50 @@
+# Lot 08 – Revêtements de sols. Règles par défaut À VALIDER selon le CCTP (CDC §4).
+# Revêtement de chaque pièce : proposé selon le type de pièce (commun.yaml), modifiable dans l'inspecteur.
+lot: "08 - Revêtements de sols"
+description: Surface de la pièce par type de revêtement ; emprises fixes (gaines, poteaux) déduites au-delà de 0,25 m².
+regles:
+  - code: sols.carrelage
+    ouvrage: "Carrelage de sol"
+    unite: m2
+    filtre_pieces: {revetement_sol: carrelage}
+    formule: "surface_brute"
+    deductions:
+      - {objet: emprise, seuil_m2: 0.25}
+    article_dpgf_defaut: "08.01.01"
+    rattachement: {support: sols, mots_cles: [carrelage]}
+  - code: sols.sol_souple
+    ouvrage: "Revêtement de sol souple"
+    unite: m2
+    filtre_pieces: {revetement_sol: sol souple}
+    formule: "surface_brute"
+    deductions:
+      - {objet: emprise, seuil_m2: 0.25}
+    article_dpgf_defaut: "08.02.01"
+    rattachement: {support: sols, mots_cles: [souple, pvc, lino]}
+  - code: sols.parquet
+    ouvrage: "Parquet"
+    unite: m2
+    filtre_pieces: {revetement_sol: parquet}
+    formule: "surface_brute"
+    deductions:
+      - {objet: emprise, seuil_m2: 0.25}
+    article_dpgf_defaut: "08.03.01"
+    rattachement: {support: sols, mots_cles: [parquet]}
+  - code: sols.resine
+    ouvrage: "Sol résine"
+    unite: m2
+    filtre_pieces: {revetement_sol: resine}
+    formule: "surface_brute"
+    deductions:
+      - {objet: emprise, seuil_m2: 0.25}
+    article_dpgf_defaut: "08.03.02"
+    rattachement: {support: sols, mots_cles: [resine]}
+  - code: sols.moquette
+    ouvrage: "Moquette"
+    unite: m2
+    filtre_pieces: {revetement_sol: moquette}
+    formule: "surface_brute"
+    deductions:
+      - {objet: emprise, seuil_m2: 0.25}
+    article_dpgf_defaut: "08.03.03"
+    rattachement: {support: sols, mots_cles: [moquette]}
