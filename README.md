@@ -20,7 +20,21 @@ Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
 ## Installation et lancement
 
-### Windows – un clic
+### Windows – installation autonome (recommandé)
+1. Décompressez l'archive `MetreLocal-windows-AAAAMMJJ.zip` dans vos Documents (pas dans « Program Files »).
+2. Double-cliquez **`windows\installer.bat`** : sans droits administrateur, il installe Python 3.12 pour votre
+   compte s'il manque, les bibliothèques aux versions testées (`backend/contraintes-windows.txt`) dans `.venv`, crée
+   `.env` (IA désactivée), propose Tesseract (OCR des scans) et crée l'icône **MétréLocal** (Bureau, menu Démarrer).
+   Téléchargements contrôlés par SHA-256 ; journal `installation.log` ; relançable sans risque.
+3. Icône **MétréLocal** : le serveur local démarre (fenêtre réduite) et le navigateur s'ouvre sur
+   `http://localhost:8000`. Fermer la fenêtre arrête l'application. Ensuite, plus besoin d'Internet.
+
+Désinstallation : menu Démarrer > MétréLocal > Désinstaller (projets conservés sauf confirmation). Mode d'emploi
+détaillé : `windows/LISEZMOI.txt`. Fabriquer l'archive (développeur) : `python windows/fabriquer_paquet.py`
+(compile l'interface et l'inclut : Node.js n'est pas nécessaire sur le poste).
+
+### Windows – développement (`start.bat`)
+
 Prérequis : [Python 3.12](https://www.python.org/downloads/) (cocher « Add to PATH ») et [Node.js 20+](https://nodejs.org).
 
 Double-cliquer sur **`start.bat`**. Au premier lancement il crée `.env` (à partir de `.env.example`), l'environnement

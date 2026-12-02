@@ -1,0 +1,38 @@
+﻿MétréLocal – installation sous Windows 10/11 (64 bits)
+=====================================================
+
+1. Décompressez l'archive dans un dossier à vous, par exemple Documents\MetreLocal
+   (pas dans « Program Files » : MétréLocal y enregistre vos projets).
+
+2. Double-cliquez windows\installer.bat.
+   Si Windows affiche « Windows a protégé votre ordinateur », cliquez « Informations complémentaires »
+   puis « Exécuter quand même ».
+   L'installation prend 3 à 10 minutes (connexion Internet nécessaire la première fois, ~300 Mo) :
+     - Python 3.12 est installé pour votre compte s'il manque (aucun droit administrateur) ;
+     - les bibliothèques sont installées aux versions testées, dans le dossier .venv ;
+     - l'interface est déjà compilée dans l'archive (sinon Node.js portable sert le temps de la compiler) ;
+     - le fichier .env est créé (assistant IA désactivé) ;
+     - Tesseract (lecture des textes des plans scannés) est proposé en option ;
+     - une icône « MétréLocal » est créée sur le Bureau et dans le menu Démarrer.
+   Les fichiers téléchargés sont contrôlés par empreinte SHA-256. Journal : installation.log.
+
+3. Lancez MétréLocal par l'icône du Bureau : une petite fenêtre « serveur local » s'ouvre (réduite dans la
+   barre des tâches) et le navigateur affiche http://localhost:8000. Fermer cette fenêtre arrête MétréLocal.
+
+Après installation, MétréLocal fonctionne SANS Internet (sauf l'assistant IA, s'il est activé dans .env).
+
+Vos données : dossier data (base metrelocal.db et fichiers importés). Sauvegardez-le régulièrement.
+
+Assistant IA (facultatif) : ouvrez .env avec le Bloc-notes, mettez LLM_ENABLED=true et votre clé
+ANTHROPIC_API_KEY (ou LLM_PROVIDER=ollama pour un modèle local), puis relancez MétréLocal.
+
+DWG : installez ODA File Converter (gratuit, opendesign.com) et vérifiez ODA_CONVERTER_PATH dans .env.
+
+Mise à jour : remplacez les fichiers de l'application par ceux de la nouvelle archive en GARDANT les dossiers
+data et le fichier .env, puis relancez windows\installer.bat.
+
+Désinstallation : menu Démarrer > MétréLocal > Désinstaller MétréLocal (vos projets sont conservés sauf
+confirmation).
+
+En cas de problème : relancez installer.bat (les étapes déjà faites sont sautées) et lisez installation.log.
+Port 8000 déjà utilisé : fermez l'autre logiciel ou changez le port dans windows\MetreLocal.bat.

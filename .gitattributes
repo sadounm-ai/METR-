@@ -1,3 +1,8 @@
 *.bat text eol=crlf
 *.ifc binary
 *.pdf binary
+
+# Windows
+*.ps1 text eol=crlf
+windows/*.txt text eol=crlf
+*.ico binary

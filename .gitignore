@@ -12,3 +12,8 @@ benchmark/rapports/
 samples/scans/*.jpg
 samples/scans/*.pdf
 **/.cache/
+
+# Installation Windows
+.outils/
+installation.log
+/paquets/
