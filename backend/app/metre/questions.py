@@ -43,6 +43,17 @@ def _repondre_page(s: Session, page: PagePlan, champ: str, valeur: str, commun, 
         avant = {"echelle": page.echelle}
         caler_echelle(s, page, n, commun, acteur)
         return avant, {"echelle": n}
+    if champ == "calques":
+        from app.importers.pdf.service import analyser_page
+        calques = [c.strip() for c in valeur.split(",") if c.strip()]
+        connus = set((page.infos or {}).get("calques", []))
+        inconnus = [c for c in calques if connus and c not in connus]
+        if not calques or inconnus:
+            raise ReponseInvalide(f"Calque(s) inconnu(s) : {', '.join(inconnus)}" if inconnus else "Aucun calque indiqué")
+        page.infos = dict(page.infos or {}) | {"calques_murs": calques}
+        s.flush()
+        analyser_page(s, page, commun, acteur)
+        return {}, {"calques_murs": calques}
     if champ not in {"hsp", "hauteur_porte", "hauteur_fenetre"}:
         raise ReponseInvalide(f"Champ inconnu : {champ}")
     x = _nombre(valeur)

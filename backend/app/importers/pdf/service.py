@@ -14,7 +14,8 @@ from app.detection.classification import classer_piece
 from app.detection.echelle import PT_EN_M, ResultatEchelle, determiner_echelle
 from app.detection.plan_vectoriel import EntreePlan, detecter
 from app.importers.ifc.service import confiance_depuis_alertes
-from app.importers.pdf.extraction import extraire_page
+from app.importers.raster.lecteur import ANGLE_SCAN_DEG
+from app.importers.sources import extraire_source
 from app.models import Mur, Ouverture, PagePlan, Piece, PieceOuverture, QuestionAssistant
 from app.rules_engine.schemas import CommunDef
 
@@ -47,7 +48,7 @@ def supprimer_detection(s: Session, page: PagePlan) -> None:
     ids_murs = [m.id for m in s.scalars(select(Mur).where(Mur.page_id == page.id)) if not _manuel(m.attributs)]
     objets = [f"piece:{i}:{c}" for i in ids_pieces for c in ("hsp", "type")] + \
              [f"ouverture:{i}:{c}" for i in ids_ouv for c in ("largeur", "hauteur")] + \
-             [f"page:{page.id}:{c}" for c in ("echelle", "hsp", "hauteur_porte", "hauteur_fenetre")]
+             [f"page:{page.id}:{c}" for c in ("echelle", "hsp", "hauteur_porte", "hauteur_fenetre", "calques")]
     s.execute(delete(QuestionAssistant).where(QuestionAssistant.objet.in_(objets),
                                               QuestionAssistant.statut == "ouverte"))
     s.execute(delete(PieceOuverture).where(PieceOuverture.piece_id.in_(ids_pieces)))
@@ -66,20 +67,32 @@ def analyser_page(s: Session, page: PagePlan, commun: CommunDef, acteur: str = "
     reponses = dict(infos.get("reponses", {}))
     supprimer_detection(s, page)
     try:
-        prim = extraire_page(Path(fichier.chemin), page.num_page, p)
+        src = extraire_source(page, p)
     except Exception as exc:
         page.statut_detection = A_TRAITER_MANUELLEMENT
         page.infos = infos | {"message": f"Extraction impossible : {exc}"}
         return {"statut": page.statut_detection}
-    infos |= {"largeur_pt": prim.largeur, "hauteur_pt": prim.hauteur,
+    prim = src.prim
+    infos |= {"largeur_pt": prim.largeur, "hauteur_pt": prim.hauteur, "nature": src.nature,
               "traits": len(prim.segments), "traits_murs": sum(1 for x in prim.segments if x.mur),
-              "textes": len(prim.textes)}
+              "textes": len(prim.textes), "source": src.infos}
+    if src.nature == "dxf":
+        infos |= {"calques": src.calques, "calques_murs": src.calques_murs}
     if infos.get("echelle_source") == CALAGE_UTILISATEUR and page.echelle:
         ech = ResultatEchelle(page.echelle, CALAGE_UTILISATEUR, "vert", f"1/{nombre_fr(page.echelle, 1)} calé par "
                                                                          "l'utilisateur")
+    elif src.echelle_imposee is not None:
+        ech = src.echelle_imposee
     else:
-        ech = determiner_echelle(prim, p)
+        ech = determiner_echelle(prim, p, scan=src.nature == "scan")
     infos |= {"echelle_source": ech.source, "echelle_confiance": ech.confiance, "echelle_message": ech.message}
+    if src.nature == "dxf" and not src.calques_murs:
+        page.statut_detection = "calques à choisir"
+        page.infos = infos | {"message": "Aucun calque de murs reconnu : indiquez lesquels contiennent les murs"}
+        _ouvrir_question(s, projet_id, f"page:{page.id}:calques",
+                         f"Quels calques de « {fichier.nom} » contiennent les murs et cloisons ? Calques : "
+                         f"{', '.join(src.calques)}. Répondez par leurs noms séparés par des virgules.", None)
+        return {"statut": page.statut_detection}
     if not infos["traits_murs"]:
         page.statut_detection = "aucun mur détecté"
         page.infos = infos | {"message": "Aucun trait de mur reconnu (épaisseur, calque, poché) : page de texte "
@@ -101,7 +114,10 @@ def analyser_page(s: Session, page: PagePlan, commun: CommunDef, acteur: str = "
     entree = EntreePlan(
         murs=[LineString([(x.x1, x.y1), (x.x2, x.y2)]) for x in reel.segments if x.mur],
         autres=[LineString([(x.x1, x.y1), (x.x2, x.y2)]) for x in reel.segments if not x.mur],
-        courbes=[c.points for c in reel.courbes], textes=reel.textes)
+        courbes=[c.points for c in reel.courbes], textes=reel.textes,
+        # scan : tolérances élargies au bruit du papier et de la numérisation
+        tolerance_m=src.tolerance_pt * k if src.tolerance_pt else None,
+        angle_max_deg=ANGLE_SCAN_DEG if src.nature == "scan" else 2.5)
     try:
         res = detecter(entree, commun)
     except Exception as exc:  # robustesse : la page passe en traitement manuel

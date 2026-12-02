@@ -77,3 +77,11 @@ class Primitives:
 
     def en_dict(self) -> dict:
         return asdict(self)
+
+
+def primitives_depuis_dict(d: dict) -> Primitives:
+    return Primitives(d["largeur"], d["hauteur"], [Segment(**x) for x in d["segments"]],
+                      [Courbe([tuple(q) for q in x["points"]], x["epaisseur"]) for x in d["courbes"]],
+                      [Remplissage([tuple(q) for q in x["contour"]], x["luminosite"], x["poche"])
+                       for x in d["remplissages"]],
+                      [Texte(**x) for x in d["textes"]])

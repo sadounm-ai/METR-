@@ -15,8 +15,7 @@ from app.rules_engine.schemas import Catalogue
 
 log = logging.getLogger(__name__)
 A_TRAITER_MANUELLEMENT = "à traiter manuellement"
-EN_ATTENTE = {"dwg": "en attente (lot 5)", "dxf": "en attente (lot 5)", "image": "en attente (lot 5)",
-              "prix": "en attente (lot 6)"}
+EN_ATTENTE = {"prix": "en attente (lot 6)"}
 
 
 def traiter_fichier(s: Session, fichier: Fichier, catalogue: Catalogue) -> None:
@@ -48,6 +47,20 @@ def traiter_fichier(s: Session, fichier: Fichier, catalogue: Catalogue) -> None:
                                f"{bilan['questions']} question(s)")
             if bilan["avertissements"]:
                 fichier.message += " ; " + " ; ".join(bilan["avertissements"])
+        elif fichier.type in ("image", "dxf", "dwg"):
+            if fichier.type == "dwg":
+                from app.core.config import settings
+                from app.importers.dxf.conversion import convertir_dwg
+                convertir_dwg(Path(fichier.chemin), settings.oda_converter_path)
+            libelle = "Image" if fichier.type == "image" else "Espace objet"
+            page = PagePlan(fichier_id=fichier.id, num_page=1, libelle=libelle, statut_detection="non lancée",
+                            infos={})
+            s.add(page)
+            s.flush()
+            s.refresh(page)
+            bilan = analyser_page(s, page, catalogue.commun)
+            fichier.statut = "analysé"
+            fichier.message = f"{libelle} : {bilan['statut']}" + (f", {bilan['pieces']} pièce(s)" if "pieces" in bilan else "")
         elif fichier.type == "dpgf":
             from app.dpgf.service import importer_dpgf, proposer_rattachements
             bilan = importer_dpgf(s, fichier)

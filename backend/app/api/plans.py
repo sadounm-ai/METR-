@@ -1,6 +1,7 @@
 """Plans PDF vectoriels : calques extraits, calage d'échelle, relance de la détection."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -12,7 +13,7 @@ from app.api.deps import catalogue, reglages
 from app.api.schemas import Calage
 from app.core.db import get_session
 from app.detection.echelle import PT_EN_M
-from app.importers.pdf.extraction import extraire_page
+from app.importers.sources import extraire_source
 from app.importers.pdf.service import analyser_page, caler_echelle
 from app.models import PagePlan
 
@@ -23,8 +24,8 @@ def _page_pdf(s: Session, page_id: int) -> PagePlan:
     page = s.get(PagePlan, page_id)
     if page is None:
         raise HTTPException(404, "Page introuvable")
-    if page.fichier.type != "pdf":
-        raise HTTPException(400, "Fonction réservée aux plans PDF")
+    if page.fichier.type not in ("pdf", "image", "dxf", "dwg"):
+        raise HTTPException(400, "Fonction réservée aux plans (PDF, image, DXF, DWG)")
     return page
 
 
@@ -32,10 +33,11 @@ def _page_pdf(s: Session, page_id: int) -> PagePlan:
 def calques(page_id: int, s: Session = Depends(get_session), cat=Depends(catalogue), cfg=Depends(reglages)):
     """Primitives extraites, en points PDF (repère du rendu image), regroupées par calque d'affichage."""
     page = _page_pdf(s, page_id)
-    cache = cfg.data_dir / "cache" / page.fichier.hash[:12] / f"p{page.num_page}_calques.json"
+    calques_murs = ",".join((page.infos or {}).get("calques_murs") or [])
+    cache = cfg.data_dir / "cache" / page.fichier.hash[:12] / f"p{page.num_page}_calques_{hashlib.md5(calques_murs.encode()).hexdigest()[:8]}.json"
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))
-    prim = extraire_page(Path(page.fichier.chemin), page.num_page, cat.commun.detection_plan)
+    prim = extraire_source(page, cat.commun.detection_plan).prim
     plat = lambda segs: [round(v, 2) for x in segs for v in (x.x1, x.y1, x.x2, x.y2)]  # noqa: E731
     donnees = {
         "largeur": prim.largeur, "hauteur": prim.hauteur,

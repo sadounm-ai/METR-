@@ -87,5 +87,22 @@ def generer(chemin: Path = ICI / "logement_T3.dxf") -> Path:
     return chemin
 
 
+def ajouter_reference(reference: Path, nom: str = "logement_T3.dxf", source: str = "logement_T3_1-50.pdf") -> None:
+    """Ajoute le DXF au banc (mêmes pièces et surfaces que le plan PDF d'origine)."""
+    import openpyxl
+    cl = openpyxl.load_workbook(reference)
+    plans, pieces = cl["plans"], cl["pieces"]
+    lignes_plans = [r for r in plans.iter_rows(min_row=2, values_only=True) if r[0] and r[0] != nom]
+    lignes_pieces = [r for r in pieces.iter_rows(min_row=2, values_only=True) if r[0] and r[0] != nom]
+    lignes_plans.append((nom, 1, None, "export DXF de synthèse (mm, calques, blocs) : samples/dxf/generer_dxf_exemple.py"))
+    lignes_pieces += [(nom, 1, p, surf) for f, _, p, surf in list(lignes_pieces) if f == source]
+    for feuille, lignes in ((plans, lignes_plans), (pieces, lignes_pieces)):
+        feuille.delete_rows(2, feuille.max_row)
+        for r in lignes:
+            feuille.append(list(r))
+    cl.save(reference)
+
+
 if __name__ == "__main__":
     print(generer())
+    ajouter_reference(Path(__file__).resolve().parents[2] / "benchmark" / "reference.xlsx")

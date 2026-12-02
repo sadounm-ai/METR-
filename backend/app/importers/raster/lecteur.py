@@ -144,7 +144,8 @@ def _segments_fins(gris_sans_murs: np.ndarray, pt_px: float, longueur_min_px: fl
     segs = []
     for x1, y1, x2, y2 in lignes:
         if np.hypot(x2 - x1, y2 - y1) >= longueur_min_px:
-            segs.append(Segment(x1 * pt_px, y1 * pt_px, x2 * pt_px, y2 * pt_px, 0.1, "scan-traits", False))
+            segs.append(Segment(float(x1) * pt_px, float(y1) * pt_px, float(x2) * pt_px, float(y2) * pt_px, 0.1,
+                                "scan-traits", False))
     return segs
 
 
@@ -230,7 +231,8 @@ def _ocr(propre: np.ndarray, pt_px: float, confiance_min: float, dpi: float) -> 
         if conf < confiance_min or not any(ch.isalnum() for ch in texte):
             continue
         taille = (w if angle else h) * pt_px
-        textes.append(Texte(texte, x * pt_px, y * pt_px, (x + w) * pt_px, (y + h) * pt_px, taille, angle))
+        textes.append(Texte(texte, float(x) * pt_px, float(y) * pt_px, float(x + w) * pt_px, float(y + h) * pt_px,
+                            float(taille), angle))
     return _fusionner_lignes(textes)
 
 
@@ -270,7 +272,7 @@ def vectoriser(gris: np.ndarray, dpi: float, p: DetectionPlanDef, largeur_pt: fl
         textes = _ocr(propre, pt_px, 55, dpi)
     h, w = gris.shape
     prim = Primitives(largeur_pt or w * pt_px, hauteur_pt or h * pt_px, segments, [], [], textes)
-    infos = {"dpi": dpi, "dpi_connu": dpi_connu, "ocr": ocr, "mots_ocr": len(textes),
+    infos = {"dpi": float(dpi), "dpi_connu": bool(dpi_connu), "ocr": ocr, "mots_ocr": len(textes),
              "traits_murs_px": int(np.count_nonzero(murs)), "seuil_mur_px": seuil_px}
     return ResultatRaster(prim, dpi, dpi_connu, ocr, infos)
 

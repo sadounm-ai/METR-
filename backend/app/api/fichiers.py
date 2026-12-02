@@ -13,7 +13,7 @@ from app.api.deps import catalogue, projet_ou_404, reglages
 from app.api.schemas import FichierMaj, FichierOut, PageOut, RefusImport, ResultatImport
 from app.core.db import get_session
 from app.core.journal import journaliser
-from app.importers.pdf.lecteur import rendre_page
+from app.importers.rendu import rendre
 from app.importers.registry import FormatNonPrisEnCharge, identifier_type
 from app.importers.traitement import traiter_fichier
 from app.models import Fichier, PagePlan
@@ -86,14 +86,15 @@ def pages(fichier_id: int, s: Session = Depends(get_session)):
 
 
 @router.get("/pages/{page_id}/image")
-def image_page(page_id: int, zoom: float = 1.5, s: Session = Depends(get_session), cfg=Depends(reglages)):
+def image_page(page_id: int, zoom: float = 1.5, s: Session = Depends(get_session), cfg=Depends(reglages),
+               cat=Depends(catalogue)):
     page = s.get(PagePlan, page_id)
     if page is None:
         raise HTTPException(404, "Page introuvable")
     f = page.fichier
-    if f.type not in {"pdf", "cctp"}:
-        raise HTTPException(400, "Rendu image disponible pour les PDF uniquement (IFC : voir /geometries)")
-    png = rendre_page(Path(f.chemin), page.num_page, zoom, cfg.data_dir / "cache" / f.hash[:12])
+    if f.type == "ifc":
+        raise HTTPException(400, "Pas de rendu image pour une maquette IFC (voir /geometries)")
+    png = rendre(page, zoom, cfg.data_dir / "cache" / f.hash[:12], cat.commun.detection_plan)
     return FileResponse(png, media_type="image/png")
 
 
