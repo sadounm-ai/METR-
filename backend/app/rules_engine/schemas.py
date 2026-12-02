@@ -91,6 +91,7 @@ class ValeursProposeesDef(BaseModel):
     hauteur_porte_m: float = Field(gt=0)
     hauteur_fenetre_m: float = Field(gt=0)
     allege_fenetre_m: float = Field(ge=0)
+    profondeur_baie_m: float = Field(gt=0, default=0.20)
 
 
 class CommunDef(BaseModel):

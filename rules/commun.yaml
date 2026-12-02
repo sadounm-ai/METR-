@@ -86,3 +86,5 @@ valeurs_proposees:
   hauteur_porte_m: 2.04
   hauteur_fenetre_m: 1.25
   allege_fenetre_m: 0.95
+  # Épaisseur donnée à une baie dessinée à la main quand aucun mur ni pièce voisine ne la fixe (m)
+  profondeur_baie_m: 0.20

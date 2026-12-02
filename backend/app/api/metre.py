@@ -99,6 +99,7 @@ def geometries(page_id: int, s: Session = Depends(get_session)):
         g = wkt.loads(p.geometrie)
         out_pieces.append({
             "id": p.id, "nom": p.nom, "numero": p.numero, "logement": p.logement, "type": p.type, "hsp": p.hsp,
+            "source": p.source,
             "confiance": p.confiance, "surface": g.area, "perimetre": g.length, "contour": _coords(p.geometrie),
             "centre": [g.representative_point().x, g.representative_point().y],
             "alertes": (p.attributs or {}).get("alertes", {}), "hsp_source": (p.attributs or {}).get("hsp_source", ""),
@@ -108,11 +109,13 @@ def geometries(page_id: int, s: Session = Depends(get_session)):
                  "matrice": page.matrice_transformation, "statut": page.statut_detection, "infos": page.infos or {}},
         "pieces": out_pieces,
         "murs": [{"id": m.id, "type": m.type, "epaisseur": m.epaisseur, "longueur": m.longueur,
+                  "source": (m.attributs or {}).get("source", "auto"),
                   "contour": _coords(m.emprise), "axe": _coords(m.geometrie_axe)}
                  for m in s.scalars(select(Mur).where(Mur.page_id == page_id))],
         "ouvertures": [{"id": o.id, "type": o.type, "nom": o.nom, "largeur": o.largeur, "hauteur": o.hauteur,
                         "allege": o.allege, "confiance": o.confiance, "contour": _coords(o.geometrie),
                         "indice": (o.attributs or {}).get("indice", ""),
+                        "source": (o.attributs or {}).get("source", "auto"),
                         "hauteur_source": (o.attributs or {}).get("hauteur_source", "")}
                        for o in s.scalars(select(Ouverture).where(Ouverture.page_id == page_id))],
         "elements": [{"id": e.id, "classe": e.classe, "nom": e.nom, "type": e.type, "qto": e.qto}

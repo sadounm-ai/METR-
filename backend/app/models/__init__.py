@@ -1,4 +1,4 @@
 from app.models.entites import (  # noqa: F401
-    ArticleDpgf, ElementIfc, Fichier, Journal, LigneMetre, Mur, Ouverture, PagePlan, Piece,
+    ArticleDpgf, Edition, ElementIfc, Fichier, Journal, LigneMetre, Mur, Ouverture, PagePlan, Piece,
     PieceOuverture, Prix, Projet, QuestionAssistant, Rattachement, Regle,
 )

@@ -210,3 +210,15 @@ class Journal(Base):
     action: Mapped[str] = mapped_column(String(200))
     avant: Mapped[str | None] = mapped_column(Text, nullable=True)
     apres: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Edition(Base):
+    """Modification manuelle du plan, annulable : état avant/après de chaque objet touché."""
+    __tablename__ = "edition"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    projet_id: Mapped[int] = mapped_column(ForeignKey("projet.id", ondelete="CASCADE"), index=True)
+    date: Mapped[datetime] = mapped_column(DateTime, default=_maintenant)
+    libelle: Mapped[str] = mapped_column(String(300))
+    pages: Mapped[list] = mapped_column(JSON, default=list)
+    operations: Mapped[list] = mapped_column(JSON, default=list)  # [{type, id, avant, apres}]
+    annulee: Mapped[bool] = mapped_column(Boolean, default=False)

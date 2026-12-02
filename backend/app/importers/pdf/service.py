@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shapely import wkt
 from shapely.geometry import LineString
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -33,10 +34,17 @@ def _ouvrir_question(s: Session, projet_id: int, objet: str, question: str, prop
         s.add(QuestionAssistant(projet_id=projet_id, objet=objet, question=question, valeur_proposee=proposee))
 
 
+def _manuel(attributs: dict | None) -> bool:
+    return (attributs or {}).get("source") == "manuel"
+
+
 def supprimer_detection(s: Session, page: PagePlan) -> None:
-    """Efface la détection automatique de la page (pièces « auto », murs, baies) et ses questions ouvertes."""
+    """Efface la détection automatique de la page (pièces, murs, baies « auto ») et ses questions ouvertes.
+    Les éléments créés ou corrigés à la main sont conservés."""
     ids_pieces = list(s.scalars(select(Piece.id).where(Piece.page_id == page.id, Piece.source == "auto")))
-    ids_ouv = list(s.scalars(select(Ouverture.id).where(Ouverture.page_id == page.id)))
+    ids_ouv = [o.id for o in s.scalars(select(Ouverture).where(Ouverture.page_id == page.id))
+               if not _manuel(o.attributs)]
+    ids_murs = [m.id for m in s.scalars(select(Mur).where(Mur.page_id == page.id)) if not _manuel(m.attributs)]
     objets = [f"piece:{i}:{c}" for i in ids_pieces for c in ("hsp", "type")] + \
              [f"ouverture:{i}:{c}" for i in ids_ouv for c in ("largeur", "hauteur")] + \
              [f"page:{page.id}:{c}" for c in ("echelle", "hsp", "hauteur_porte", "hauteur_fenetre")]
@@ -45,8 +53,8 @@ def supprimer_detection(s: Session, page: PagePlan) -> None:
     s.execute(delete(PieceOuverture).where(PieceOuverture.piece_id.in_(ids_pieces)))
     s.execute(delete(PieceOuverture).where(PieceOuverture.ouverture_id.in_(ids_ouv)))
     s.execute(delete(Piece).where(Piece.id.in_(ids_pieces)))
-    s.execute(delete(Ouverture).where(Ouverture.page_id == page.id))
-    s.execute(delete(Mur).where(Mur.page_id == page.id))
+    s.execute(delete(Ouverture).where(Ouverture.id.in_(ids_ouv)))
+    s.execute(delete(Mur).where(Mur.id.in_(ids_murs)))
     s.flush()
 
 
@@ -113,6 +121,20 @@ def analyser_page(s: Session, page: PagePlan, commun: CommunDef, acteur: str = "
                          f"{ech.message} (« {fichier.nom} » page {page.num_page}). Échelle retenue ?",
                          f"1/{ech.n:.0f}")
 
+    # Les éléments manuels conservés priment : on écarte les détections qui les recouvrent.
+    manuels_p = [wkt.loads(x.geometrie) for x in s.scalars(select(Piece).where(Piece.page_id == page.id))]
+    manuels_o = [wkt.loads(x.geometrie) for x in s.scalars(select(Ouverture).where(Ouverture.page_id == page.id))
+                 if x.geometrie]
+    manuels_m = [wkt.loads(x.emprise) for x in s.scalars(select(Mur).where(Mur.page_id == page.id)) if x.emprise]
+
+    def recouvre(g, liste) -> bool:
+        return any(g.intersection(m).area >= 0.5 * min(g.area, m.area) for m in liste if m.area > 0)
+
+    gardees = [i for i, x in enumerate(res.pieces) if not recouvre(x.polygone, manuels_p)]
+    res.pieces = [res.pieces[i] for i in gardees]
+    res.ouvertures = [o for o in res.ouvertures if not recouvre(o.emprise, manuels_o)]
+    res.murs = [m for m in res.murs if not recouvre(m.emprise, manuels_m)]
+
     vp = commun.valeurs_proposees
     hsp_page = reponses.get("hsp")
     pieces_db: list[Piece] = []
@@ -175,8 +197,8 @@ def analyser_page(s: Session, page: PagePlan, commun: CommunDef, acteur: str = "
     for ouv in ouv_db:
         compteurs[ouv.type] += 1
         ouv.nom = f"{'P' if ouv.type == 'porte' else 'F'}{compteurs[ouv.type]}"
-    for i, j, contact in res.liens:
-        s.add(PieceOuverture(piece_id=pieces_db[i].id, ouverture_id=ouv_db[j].id, contact_m=round(contact, 4)))
+    from app.edition.service import relier_page  # import local : évite un cycle
+    relier_page(s, page.id, commun)
     for t, cle, libelle, prop in (("porte", "hauteur_porte", "des portes", vp.hauteur_porte_m),
                                   ("fenetre", "hauteur_fenetre", "des fenêtres", vp.hauteur_fenetre_m)):
         if t in types_presents:
