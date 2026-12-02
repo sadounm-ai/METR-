@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import shutil
-from pathlib import Path
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,8 +8,9 @@ from app.api.deps import catalogue, projet_ou_404, reglages
 from app.api.schemas import ProjetIn, ProjetMaj, ProjetOut
 from app.core.db import get_session
 from app.core.journal import journaliser
-from app.importers.traitement import traiter_fichier
-from app.models import Fichier, Projet
+from app.core.copie import dupliquer_projet
+from app.metre.service import calculer_projet
+from app.models import Projet
 
 router = APIRouter(prefix="/api/projets", tags=["projets"])
 
@@ -69,21 +67,11 @@ def archiver(projet_id: int, archive: bool = True, s: Session = Depends(get_sess
 
 @router.post("/{projet_id}/dupliquer", response_model=ProjetOut, status_code=201)
 def dupliquer(projet_id: int, s: Session = Depends(get_session), cat=Depends(catalogue), cfg=Depends(reglages)):
+    """Copie complète : fichiers, détection, corrections manuelles, réponses, quantités forcées, DPGF et
+    rattachements. Le métré de la copie est recalculé."""
     source = projet_ou_404(s, projet_id)
-    copie = Projet(nom=f"{source.nom} (copie)", adresse=source.adresse, phase=source.phase, lots=list(source.lots),
-                   parametres=dict(source.parametres or {}))
-    s.add(copie)
-    s.flush()
-    dossier = cfg.data_dir / "projets" / str(copie.id) / "fichiers"
-    dossier.mkdir(parents=True, exist_ok=True)
-    for f in list(source.fichiers):
-        cible = dossier / Path(f.chemin).name
-        shutil.copy2(f.chemin, cible)
-        nf = Fichier(projet_id=copie.id, type=f.type, nom=f.nom, chemin=str(cible), niveau=f.niveau, hash=f.hash,
-                     taille=f.taille)
-        s.add(nf)
-        s.flush()
-        traiter_fichier(s, nf, cat)
+    copie = dupliquer_projet(s, source, cfg.data_dir)
     journaliser(s, acteur="utilisateur", action=f"duplication du projet {source.id}", projet_id=copie.id)
     s.commit()
+    calculer_projet(s, copie.id, cat)
     return copie

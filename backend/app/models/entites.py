@@ -169,6 +169,10 @@ class ArticleDpgf(Base):
     unite: Mapped[str] = mapped_column(String(10), default="")
     quantite_client: Mapped[float | None] = mapped_column(Float, nullable=True)
     pu: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lot: Mapped[str | None] = mapped_column(String(200), nullable=True, default="")
+    chapitre: Mapped[str | None] = mapped_column(String(300), nullable=True, default="")
+    ordre: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
+    ligne_source: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Rattachement(Base):
@@ -177,6 +181,49 @@ class Rattachement(Base):
     article_id: Mapped[int] = mapped_column(ForeignKey("article_dpgf.id", ondelete="CASCADE"), primary_key=True)
     statut: Mapped[str] = mapped_column(String(20), default="proposé")
     score: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class RattachementRegle(Base):
+    """Décision de rattachement d'un ouvrage (règle) à un article du DPGF ; la table `rattachement` (par ligne de
+    métré) en est dérivée à chaque calcul."""
+    __tablename__ = "rattachement_regle"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    projet_id: Mapped[int] = mapped_column(ForeignKey("projet.id", ondelete="CASCADE"), index=True)
+    regle_code: Mapped[str] = mapped_column(String(80))
+    article_id: Mapped[int | None] = mapped_column(ForeignKey("article_dpgf.id", ondelete="CASCADE"), nullable=True)
+    statut: Mapped[str] = mapped_column(String(20), default="proposé")  # proposé, validé, rejeté
+    score: Mapped[float] = mapped_column(Float, default=0.0)
+    justification: Mapped[str] = mapped_column(Text, default="")
+    acteur: Mapped[str] = mapped_column(String(20), default="systeme")
+    alternatives: Mapped[list | None] = mapped_column(JSON, nullable=True, default=list)
+
+
+class AppelLlm(Base):
+    """Journal des appels au modèle de langage (coût, cache)."""
+    __tablename__ = "appel_llm"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    projet_id: Mapped[int | None] = mapped_column(ForeignKey("projet.id", ondelete="CASCADE"), nullable=True)
+    date: Mapped[datetime] = mapped_column(DateTime, default=_maintenant)
+    fournisseur: Mapped[str] = mapped_column(String(30))
+    modele: Mapped[str] = mapped_column(String(80), default="")
+    empreinte: Mapped[str] = mapped_column(String(64), default="")
+    depuis_cache: Mapped[bool] = mapped_column(Boolean, default=False)
+    jetons_entree: Mapped[int] = mapped_column(Integer, default=0)
+    jetons_sortie: Mapped[int] = mapped_column(Integer, default=0)
+    jetons_cache_lus: Mapped[int] = mapped_column(Integer, default=0)
+    duree_s: Mapped[float] = mapped_column(Float, default=0.0)
+    arret: Mapped[str] = mapped_column(String(30), default="")
+
+
+class MessageAssistant(Base):
+    """Conversation avec l'assistant (affichage et reprise du dialogue)."""
+    __tablename__ = "message_assistant"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    projet_id: Mapped[int] = mapped_column(ForeignKey("projet.id", ondelete="CASCADE"), index=True)
+    date: Mapped[datetime] = mapped_column(DateTime, default=_maintenant)
+    role: Mapped[str] = mapped_column(String(20))  # utilisateur, assistant, outil
+    contenu: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)
 
 
 class Prix(Base):
