@@ -31,7 +31,7 @@ export interface Question {
   statut: string;
 }
 export interface PieceGeo {
-  id: number; nom: string; numero: string; logement: string; type: string | null; hsp: number | null;
+  id: number; nom: string; numero: string; logement: string; type: string | null; hsp: number | null; source: string;
   confiance: Confiance; surface: number; perimetre: number; contour: [number, number][]; centre: [number, number];
   alertes: Record<string, string>; hsp_source: string; ouvertures: number[];
 }
@@ -39,9 +39,10 @@ export interface Geometries {
   page: { id: number; libelle: string; type: string; echelle: number | null; matrice: number[] | null;
     statut: string; infos: InfosPage };
   pieces: PieceGeo[];
-  murs: { id: number; type: string; epaisseur: number | null; longueur: number | null; contour: [number, number][] }[];
+  murs: { id: number; type: string; epaisseur: number | null; longueur: number | null; source: string;
+    contour: [number, number][] }[];
   ouvertures: { id: number; type: string; nom: string; largeur: number | null; hauteur: number | null;
-    allege: number | null; confiance: Confiance; contour: [number, number][]; indice?: string; hauteur_source?: string }[];
+    allege: number | null; confiance: Confiance; contour: [number, number][]; indice?: string; hauteur_source?: string; source: string }[];
 }
 export interface BilanCalcul {
   lots: string[]; pieces: number; lignes_calculees: number; lignes_forcees_conservees: number;
@@ -71,7 +72,8 @@ const json = (methode: string, corps: unknown): RequestInit => ({
 
 export const api = {
   config: () => appel<{ llm_enabled: boolean; llm_model: string | null }>("/api/config"),
-  regles: () => appel<{ lots: Record<string, { lot: string; description: string }> }>("/api/regles"),
+  regles: () => appel<{ lots: Record<string, { lot: string; description: string;
+    regles: { code: string; ouvrage: string; unite: string; portee: string }[] }> }>("/api/regles"),
   projets: (archives = false) => appel<Projet[]>(`/api/projets?archives=${archives}`),
   projet: (id: number) => appel<Projet>(`/api/projets/${id}`),
   creerProjet: (p: Pick<Projet, "nom" | "adresse" | "phase" | "lots">) => appel<Projet>("/api/projets", json("POST", p)),
@@ -100,4 +102,25 @@ export const api = {
   repondre: (questionId: number, valeur: string) =>
     appel<Question>(`/api/questions/${questionId}/repondre`, json("POST", { valeur, relancer_calcul: true })),
   journal: (id: number) => appel<JournalEntree[]>(`/api/projets/${id}/journal`),
+  // Édition du plan (lot 3) — coordonnées en mètres
+  creerPiece: (pageId: number, d: { contour: [number, number][]; nom: string; type?: string; hsp?: number }) =>
+    appel<{ id: number }>(`/api/pages/${pageId}/pieces`, json("POST", d)),
+  modifierPiece: (id: number, d: Partial<{ contour: [number, number][]; nom: string; numero: string; type: string; hsp: number }>) =>
+    appel<{ id: number }>(`/api/pieces/${id}`, json("PATCH", d)),
+  supprimerPiece: (id: number) => appel<unknown>(`/api/pieces/${id}`, { method: "DELETE" }),
+  creerOuverture: (pageId: number, d: { type: string; position: [number, number]; largeur: number; hauteur: number; allege?: number }) =>
+    appel<{ id: number; nom: string }>(`/api/pages/${pageId}/ouvertures`, json("POST", d)),
+  modifierOuverture: (id: number, d: Partial<{ type: string; largeur: number; hauteur: number; allege: number }>) =>
+    appel<unknown>(`/api/ouvertures/${id}`, json("PATCH", d)),
+  supprimerOuverture: (id: number) => appel<unknown>(`/api/ouvertures/${id}`, { method: "DELETE" }),
+  creerMur: (pageId: number, d: { axe: [number, number][]; epaisseur: number; type: string }) =>
+    appel<{ id: number }>(`/api/pages/${pageId}/murs`, json("POST", d)),
+  supprimerMur: (id: number) => appel<unknown>(`/api/murs/${id}`, { method: "DELETE" }),
+  annuler: (projetId: number) => appel<{ libelle: string }>(`/api/projets/${projetId}/annuler`, { method: "POST" }),
+  retablir: (projetId: number) => appel<{ libelle: string }>(`/api/projets/${projetId}/retablir`, { method: "POST" }),
+  historique: (projetId: number) => appel<{ annulables: string[]; retablissables: string[] }>(`/api/projets/${projetId}/historique`),
+  ligneManuelle: (projetId: number, d: { regle_code: string; quantite: number; commentaire: string }) =>
+    appel<{ id: number }>(`/api/projets/${projetId}/lignes`, json("POST", d)),
+  supprimerLigne: (id: number) => appel<unknown>(`/api/lignes/${id}`, { method: "DELETE" }),
+  export: (projetId: number, format: "excel" | "reperage" | "csv" | "json") => `/api/projets/${projetId}/export/${format}`,
 };

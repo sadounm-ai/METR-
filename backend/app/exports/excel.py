@@ -63,7 +63,9 @@ def formule_excel(formule: str, refs: dict[str, str]) -> str:
 
 
 def _nb(x: float | None):
-    return None if x is None else round(float(x), 6)
+    """Dimensions écrites à pleine précision (l'affichage est à 2 décimales) : l'Excel recalcule exactement
+    les quantités du moteur."""
+    return None if x is None else float(x)
 
 
 class _Ecrivain:

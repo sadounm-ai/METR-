@@ -297,12 +297,12 @@ def creer_ouverture(t: Transaction, page: PagePlan, donnees: dict, commun: Commu
                                                                    Ouverture.type == donnees["type"]))]
     prefixe = "P" if donnees["type"] == "porte" else "F"
     numero = 1
-    while f"{prefixe}{numero}" in existants or f"{prefixe}M{numero}" in existants:
+    while f"{prefixe}{numero}" in existants:
         numero += 1
     allege = donnees.get("allege")
     if allege is None and donnees["type"] == "fenetre":
         allege = commun.valeurs_proposees.allege_fenetre_m
-    ouv = Ouverture(page_id=page.id, type=donnees["type"], nom=donnees.get("nom") or f"{prefixe}M{numero}",
+    ouv = Ouverture(page_id=page.id, type=donnees["type"], nom=donnees.get("nom") or f"{prefixe}{numero}",
                     largeur=largeur, hauteur=hauteur, allege=allege, geometrie=Polygon(coins).wkt, confiance="vert",
                     attributs={"source": MANUEL, "hauteur_source": "saisie utilisateur", "indice": "posée à la main"})
     t.creer(ouv)

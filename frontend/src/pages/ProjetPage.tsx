@@ -118,6 +118,12 @@ export default function ProjetPage({ projetId, onRetour }: { projetId: number; o
           <span>{selection ? `${selection.fichier.nom} – ${selection.page.libelle}` : "Aucun plan sélectionné"}</span>
           <span className="ecart" />
           <button className="primaire" onClick={calculer} disabled={occupe}>Lancer le métré ({projet.lots.join(", ") || "tous lots"})</button>
+          <span className="exports">
+            <a className="bouton" href={api.export(projetId, "excel")} download title="Détail par pièce avec formules et récapitulatif DPGF">⬇ Excel</a>
+            <a className="bouton" href={api.export(projetId, "reperage")} download title="Pièces colorées par article, légende, cartouche">⬇ Repérage PDF</a>
+            <a className="bouton" href={api.export(projetId, "csv")} download>CSV</a>
+            <a className="bouton" href={api.export(projetId, "json")} download>JSON</a>
+          </span>
         </div>
         {bilan && (
           <p className="bilan">
@@ -125,8 +131,8 @@ export default function ProjetPage({ projetId, onRetour }: { projetId: number; o
             {bilan.non_calculees.length > 0 && <> · <span className="erreur">{bilan.non_calculees.length} non calculée(s) : {bilan.non_calculees.join(" ; ")}</span></>}
           </p>
         )}
-        <PlanViewer selection={selection} version={version} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={charger} />
-        <MetreTable lignes={lignes} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={apresModification} />
+        <PlanViewer projetId={projetId} selection={selection} version={version} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={charger} />
+        <MetreTable projetId={projetId} lignes={lignes} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={apresModification} />
       </section>
 
       <AssistantPanel projetId={projetId} questions={questions} onModifie={apresModification} />
