@@ -11,6 +11,7 @@ import ast
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -219,8 +220,8 @@ def _recapitulatif(wb: Workbook, d: DonneesMetre) -> None:
                 f"=SUMIFS('{FEUILLE_DETAIL}'!$Q$1:$Q${plage},'{FEUILLE_DETAIL}'!$E$1:$E${plage},A{r},"
                 f"'{FEUILLE_DETAIL}'!$F$1:$F${plage},B{r})"))
             q.number_format = NOMBRE
-            ws.cell(row=r, column=5).number_format = NOMBRE
-            ws.cell(row=r, column=5).fill = FOND_SAISIE
+            pu = ws.cell(row=r, column=5, value=d.prix.get((article, ouvrage)))
+            pu.number_format, pu.fill = NOMBRE, FOND_SAISIE
             m = ws.cell(row=r, column=6, value=f"=IF(E{r}=\"\",0,ROUND(D{r}*E{r},2))")
             m.number_format = NOMBRE
             client = d.quantites_client.get((article, ouvrage))
@@ -236,6 +237,15 @@ def _recapitulatif(wb: Workbook, d: DonneesMetre) -> None:
     ws.cell(row=r, column=2, value="TOTAL GÉNÉRAL HT").font = Font(bold=True, size=12)
     tot = ws.cell(row=r, column=6, value=f"=SUBTOTAL(9,F6:F{r - 1})")
     tot.font, tot.number_format = Font(bold=True, size=12), NOMBRE
+    # EF-54 : écart métré / DPGF au-delà du seuil de commun.yaml en rouge
+    seuil = repr(d.catalogue.commun.comparaison.seuil_ecart_pct / 100)
+    ws.conditional_formatting.add(f"H6:H{r}", FormulaRule(formula=[f'AND(ISNUMBER(H6),ABS(H6)>{seuil})'],
+                                                         font=Font(bold=True, color="C0392B"),
+                                                         fill=PatternFill("solid", fgColor="FDECEA")))
+    ws.cell(row=r + 2, column=1, value=(f"Écarts métré / DPGF au-delà de "
+                                         f"{_fr(d.catalogue.commun.comparaison.seuil_ecart_pct)} % en rouge ; "
+                                         "PU : saisis, de la bibliothèque de prix ou du DPGF (cellules jaunes "
+                                         "modifiables)."))
     ws.freeze_panes = "A6"
 
 

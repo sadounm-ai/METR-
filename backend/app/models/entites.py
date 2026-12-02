@@ -237,6 +237,17 @@ class Prix(Base):
     source: Mapped[str] = mapped_column(String(200), default="")
 
 
+class PrixSaisi(Base):
+    """PU saisi par l'utilisateur pour un article du projet : prioritaire sur la bibliothèque et le DPGF."""
+    __tablename__ = "prix_saisi"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    projet_id: Mapped[int] = mapped_column(ForeignKey("projet.id", ondelete="CASCADE"), index=True)
+    article: Mapped[str] = mapped_column(String(50), default="")
+    ouvrage: Mapped[str] = mapped_column(Text, default="")
+    pu: Mapped[float] = mapped_column(Float)
+    date: Mapped[datetime] = mapped_column(DateTime, default=_maintenant)
+
+
 class QuestionAssistant(Base):
     __tablename__ = "question_assistant"
     id: Mapped[int] = mapped_column(primary_key=True)

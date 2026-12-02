@@ -15,7 +15,7 @@ from app.rules_engine.schemas import Catalogue
 
 log = logging.getLogger(__name__)
 A_TRAITER_MANUELLEMENT = "à traiter manuellement"
-EN_ATTENTE = {"prix": "en attente (lot 6)"}
+EN_ATTENTE: dict[str, str] = {}
 
 
 def traiter_fichier(s: Session, fichier: Fichier, catalogue: Catalogue) -> None:
@@ -69,6 +69,12 @@ def traiter_fichier(s: Session, fichier: Fichier, catalogue: Catalogue) -> None:
                                + (f" ; {len(bilan['avertissements'])} avertissement(s)" if bilan["avertissements"] else ""))
             s.flush()
             proposer_rattachements(s, fichier.projet_id, catalogue)
+        elif fichier.type == "prix":
+            from app.chiffrage.service import importer_bibliotheque
+            bilan = importer_bibliotheque(s, fichier)
+            fichier.statut = "analysé"
+            fichier.message = f"Bibliothèque de prix : {bilan['prix']} prix" + (
+                f" ; {bilan['sans_pu']} ligne(s) sans PU ignorée(s)" if bilan["sans_pu"] else "")
         else:
             fichier.statut = EN_ATTENTE.get(fichier.type, "importé")
         s.flush()

@@ -75,6 +75,7 @@ class DonneesMetre:
     groupes: list[GroupePiece]
     catalogue: Catalogue
     quantites_client: dict[tuple[str, str], float | None] = field(default_factory=dict)
+    prix: dict[tuple[str, str], float] = field(default_factory=dict)  # PU retenus (chiffrage)
 
     @property
     def lignes(self) -> list[LigneExport]:

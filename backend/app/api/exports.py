@@ -31,7 +31,10 @@ def _nom(projet, extension: str) -> str:
 def excel(projet_id: int, s: Session = Depends(get_session), cat=Depends(catalogue), cfg=Depends(reglages)):
     projet = projet_ou_404(s, projet_id)
     nom = _nom(projet, "xlsx")
-    chemin = exporter_excel(rassembler(s, projet_id, cat), cfg.data_dir / "exports" / str(projet_id) / nom)
+    d = rassembler(s, projet_id, cat)
+    from app.chiffrage.service import pu_par_article
+    d.prix = pu_par_article(s, projet_id, cat)
+    chemin = exporter_excel(d, cfg.data_dir / "exports" / str(projet_id) / nom)
     journaliser(s, acteur="utilisateur", action="export Excel", projet_id=projet_id, apres={"fichier": nom})
     s.commit()
     return FileResponse(chemin, media_type=XLSX, filename=nom)
