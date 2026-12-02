@@ -38,6 +38,8 @@ class PageOut(BaseModel):
     largeur: float | None
     hauteur: float | None
     statut_detection: str
+    echelle: float | None = None
+    infos: dict | None = None
 
 
 class FichierOut(BaseModel):
@@ -120,3 +122,10 @@ class JournalOut(BaseModel):
     action: str
     avant: str | None
     apres: str | None
+
+
+class Calage(BaseModel):
+    echelle: float | None = Field(default=None, gt=0, description="Dénominateur : 50 pour 1/50")
+    p1: tuple[float, float] | None = Field(default=None, description="Point 1 en points PDF")
+    p2: tuple[float, float] | None = None
+    distance_m: float | None = Field(default=None, gt=0, description="Distance réelle entre p1 et p2")

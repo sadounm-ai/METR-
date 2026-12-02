@@ -1,0 +1,75 @@
+"""Plans PDF vectoriels : calques extraits, calage d'échelle, relance de la détection."""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.api.deps import catalogue, reglages
+from app.api.schemas import Calage
+from app.core.db import get_session
+from app.detection.echelle import PT_EN_M
+from app.importers.pdf.extraction import extraire_page
+from app.importers.pdf.service import analyser_page, caler_echelle
+from app.models import PagePlan
+
+router = APIRouter(prefix="/api/pages", tags=["plans PDF"])
+
+
+def _page_pdf(s: Session, page_id: int) -> PagePlan:
+    page = s.get(PagePlan, page_id)
+    if page is None:
+        raise HTTPException(404, "Page introuvable")
+    if page.fichier.type != "pdf":
+        raise HTTPException(400, "Fonction réservée aux plans PDF")
+    return page
+
+
+@router.get("/{page_id}/calques")
+def calques(page_id: int, s: Session = Depends(get_session), cat=Depends(catalogue), cfg=Depends(reglages)):
+    """Primitives extraites, en points PDF (repère du rendu image), regroupées par calque d'affichage."""
+    page = _page_pdf(s, page_id)
+    cache = cfg.data_dir / "cache" / page.fichier.hash[:12] / f"p{page.num_page}_calques.json"
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    prim = extraire_page(Path(page.fichier.chemin), page.num_page, cat.commun.detection_plan)
+    plat = lambda segs: [round(v, 2) for x in segs for v in (x.x1, x.y1, x.x2, x.y2)]  # noqa: E731
+    donnees = {
+        "largeur": prim.largeur, "hauteur": prim.hauteur,
+        "traits_murs": plat([x for x in prim.segments if x.mur]),
+        "traits_autres": plat([x for x in prim.segments if not x.mur]),
+        "courbes": [[round(v, 2) for p in c.points for v in p] for c in prim.courbes],
+        "poches": [[round(v, 2) for p in r.contour for v in p] for r in prim.remplissages if r.poche],
+        "textes": [{"texte": t.texte, "x0": t.x0, "y0": t.y0, "x1": t.x1, "y1": t.y1} for t in prim.textes],
+    }
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(donnees), encoding="utf-8")
+    return donnees
+
+
+@router.post("/{page_id}/echelle")
+def caler(page_id: int, c: Calage, s: Session = Depends(get_session), cat=Depends(catalogue)):
+    page = _page_pdf(s, page_id)
+    if c.echelle:
+        n = c.echelle
+    elif c.p1 and c.p2 and c.distance_m:
+        longueur_pt = math.dist(c.p1, c.p2)
+        if longueur_pt <= 0:
+            raise HTTPException(422, "Les deux points sont confondus")
+        n = c.distance_m / (longueur_pt * PT_EN_M)
+    else:
+        raise HTTPException(422, "Indiquez soit « echelle », soit p1, p2 et distance_m")
+    bilan = caler_echelle(s, page, round(n, 3), cat.commun)
+    s.commit()
+    return {"echelle": n, **bilan}
+
+
+@router.post("/{page_id}/detecter")
+def detecter(page_id: int, s: Session = Depends(get_session), cat=Depends(catalogue)):
+    page = _page_pdf(s, page_id)
+    bilan = analyser_page(s, page, cat.commun, acteur="utilisateur")
+    s.commit()
+    return bilan

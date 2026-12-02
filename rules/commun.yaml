@@ -21,6 +21,8 @@ classification:
     - cuisine
     - buanderie
     - douche
+    - sanitaire
+    - sanitaires
   seche:
     - sejour
     - salon
@@ -34,6 +36,9 @@ classification:
     - dressing
     - placard
     - salle a manger
+    - accueil
+    - salle de reunion
+    - archives
 
 # Tolérances de détection (géométrie)
 detection:

@@ -25,7 +25,9 @@ def init_engine(url: str):
             dbapi_conn.execute("PRAGMA foreign_keys=ON")
     SessionLocal.configure(bind=_engine)
     from app import models  # noqa: F401  (enregistre les tables)
+    from app.core.migrations import mettre_a_niveau
     Base.metadata.create_all(_engine)
+    mettre_a_niveau(_engine)
     return _engine
 
 

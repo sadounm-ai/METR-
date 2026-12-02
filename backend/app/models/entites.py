@@ -55,6 +55,7 @@ class PagePlan(Base):
     largeur: Mapped[float | None] = mapped_column(Float, nullable=True)
     hauteur: Mapped[float | None] = mapped_column(Float, nullable=True)
     statut_detection: Mapped[str] = mapped_column(String(40), default="non lancée")
+    infos: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)
     fichier: Mapped[Fichier] = relationship(back_populates="pages")
 
 
@@ -102,6 +103,7 @@ class Ouverture(Base):
     geometrie: Mapped[str] = mapped_column(Text, default="")  # WKT emprise au sol
     confiance: Mapped[str] = mapped_column(String(10), default="vert")
     guid: Mapped[str] = mapped_column(String(64), default="")
+    attributs: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)
 
 
 class PieceOuverture(Base):

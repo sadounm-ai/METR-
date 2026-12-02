@@ -29,7 +29,7 @@ def repondre_question(question_id: int, r: Reponse, s: Session = Depends(get_ses
     if q is None:
         raise HTTPException(404, "Question introuvable")
     try:
-        repondre(s, q, r.valeur)
+        repondre(s, q, r.valeur, commun=cat.commun)
     except ReponseInvalide as exc:
         raise HTTPException(422, str(exc)) from exc
     s.commit()

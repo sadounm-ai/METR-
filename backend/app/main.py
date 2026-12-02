@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import divers, fichiers, metre, projets, questions
+from app.api import divers, fichiers, metre, plans, projets, questions
 from app.core.config import RACINE, Settings, charger_settings
 from app.core.db import SessionLocal, init_engine
 from app.metre.service import synchroniser_regles
@@ -36,7 +36,7 @@ def creer_app(cfg: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.add_middleware(CORSMiddleware, allow_origins=[cfg.frontend_url, "http://127.0.0.1:5173"],
                        allow_methods=["*"], allow_headers=["*"])
-    for r in (divers.router, projets.router, fichiers.router, metre.router, questions.router):
+    for r in (divers.router, projets.router, fichiers.router, metre.router, plans.router, questions.router):
         app.include_router(r)
     dist = RACINE / "frontend" / "dist"
     if dist.is_dir():  # interface compilée servie sur le même port (docker / démo)

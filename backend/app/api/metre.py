@@ -104,13 +104,16 @@ def geometries(page_id: int, s: Session = Depends(get_session)):
             "alertes": (p.attributs or {}).get("alertes", {}), "hsp_source": (p.attributs or {}).get("hsp_source", ""),
             "ouvertures": ouv_par_piece.get(p.id, [])})
     return {
-        "page": {"id": page.id, "libelle": page.libelle, "type": page.fichier.type},
+        "page": {"id": page.id, "libelle": page.libelle, "type": page.fichier.type, "echelle": page.echelle,
+                 "matrice": page.matrice_transformation, "statut": page.statut_detection, "infos": page.infos or {}},
         "pieces": out_pieces,
         "murs": [{"id": m.id, "type": m.type, "epaisseur": m.epaisseur, "longueur": m.longueur,
                   "contour": _coords(m.emprise), "axe": _coords(m.geometrie_axe)}
                  for m in s.scalars(select(Mur).where(Mur.page_id == page_id))],
         "ouvertures": [{"id": o.id, "type": o.type, "nom": o.nom, "largeur": o.largeur, "hauteur": o.hauteur,
-                        "allege": o.allege, "confiance": o.confiance, "contour": _coords(o.geometrie)}
+                        "allege": o.allege, "confiance": o.confiance, "contour": _coords(o.geometrie),
+                        "indice": (o.attributs or {}).get("indice", ""),
+                        "hauteur_source": (o.attributs or {}).get("hauteur_source", "")}
                        for o in s.scalars(select(Ouverture).where(Ouverture.page_id == page_id))],
         "elements": [{"id": e.id, "classe": e.classe, "nom": e.nom, "type": e.type, "qto": e.qto}
                      for e in s.scalars(select(ElementIfc).where(ElementIfc.page_id == page_id))],

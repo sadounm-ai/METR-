@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.journal import journaliser
 from app.importers.ifc.service import importer_ifc
 from app.importers.pdf.lecteur import pages_pdf
+from app.importers.pdf.service import analyser_page
 from app.models import Fichier, PagePlan
 from app.rules_engine.schemas import Catalogue
 
@@ -21,10 +22,24 @@ EN_ATTENTE = {"dwg": "en attente (lot 5)", "dxf": "en attente (lot 5)", "image":
 def traiter_fichier(s: Session, fichier: Fichier, catalogue: Catalogue) -> None:
     try:
         if fichier.type in {"pdf", "cctp"}:
+            pages = []
             for num, largeur, hauteur in pages_pdf(Path(fichier.chemin)):
-                s.add(PagePlan(fichier_id=fichier.id, num_page=num, libelle=f"Page {num}", largeur=largeur,
-                               hauteur=hauteur, statut_detection="non lancée (lot 2)"))
-            fichier.statut = "importé"
+                page = PagePlan(fichier_id=fichier.id, num_page=num, libelle=f"Page {num}", largeur=largeur,
+                                hauteur=hauteur, statut_detection="non lancée", infos={})
+                s.add(page)
+                pages.append(page)
+            s.flush()
+            if fichier.type == "cctp":
+                fichier.statut = "importé"
+            else:
+                for page in pages:
+                    s.refresh(page)
+                    analyser_page(s, page, catalogue.commun)
+                etats: dict[str, int] = {}
+                for page in pages:
+                    etats[page.statut_detection] = etats.get(page.statut_detection, 0) + 1
+                fichier.statut = "analysé"
+                fichier.message = f"{len(pages)} page(s) : " + ", ".join(f"{n} {e}" for e, n in etats.items())
         elif fichier.type == "ifc":
             bilan = importer_ifc(s, fichier, catalogue.commun)
             fichier.statut = "analysé"

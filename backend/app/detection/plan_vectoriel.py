@@ -25,6 +25,9 @@ from app.rules_engine.schemas import CommunDef
 _RE_SURFACE = re.compile(r"(\d+(?:[.,]\d+)?)\s*m\s*(?:²|2)\b")
 _RE_HSP = re.compile(r"\b(?:hsp|h\.s\.p\.?|hauteur|h)\s*[:=]?\s*(\d+[.,]\d+)")
 _RE_NUMERO = re.compile(r"^[a-z]?\d{1,4}[a-z]?$")
+# Rapport minimal entre les largeurs des deux faces d'une même baie : règle géométrique de cohérence du dessin
+# (pas un seuil de métré), d'où sa place ici plutôt que dans les règles métier.
+RAPPORT_LARGEURS_BAIE = 0.7
 
 
 @dataclass
@@ -137,12 +140,18 @@ def _ponts(segs: list[LineString], p) -> list[LineString]:
         interieur = shapely.ops.substring(pont, tol, pont.length - tol)
         if any(segs[k].intersects(interieur) for k in arbre.query(interieur)):
             continue  # un mur traverse l'ouverture : ce n'est pas une baie
-        ponts[tuple(sorted((i, meilleur[1])))] = pont
+        cle = tuple(sorted((tuple(round(v / tol) for v in e.point), tuple(round(v / tol) for v in f.point))))
+        ponts[cle] = pont  # un même pont trouvé deux fois (traits doublés) n'est gardé qu'une fois
     return list(ponts.values())
 
 
-def _grouper_ponts(ponts: list[LineString], epaisseur_max: float) -> list[tuple[Polygon, float, tuple[float, float]]]:
-    """Regroupe les ponts parallèles d'une même baie (une face de mur de chaque côté) → (emprise, largeur, direction)."""
+def _grouper_ponts(ponts: list[LineString], epaisseur_max: float
+                   ) -> list[tuple[Polygon, float, tuple[float, float], list[int]]]:
+    """Regroupe les ponts parallèles d'une même baie (une face de mur de chaque côté).
+
+    Ne garde que les groupes d'au moins deux ponts : une baie dans un mur dessiné en doubles traits interrompt les
+    deux faces du mur. Un pont isolé relie le plus souvent deux jambages alignés de part et d'autre d'une pièce.
+    Renvoie (emprise, largeur, direction, indices des ponts)."""
     parent = list(range(len(ponts)))
 
     def racine(i):
@@ -162,6 +171,8 @@ def _grouper_ponts(ponts: list[LineString], epaisseur_max: float) -> list[tuple[
             ux, uy = infos[i]
             if abs(ux * infos[j][0] + uy * infos[j][1]) < 0.999 or a.distance(b) > epaisseur_max:
                 continue
+            if min(a.length, b.length) < RAPPORT_LARGEURS_BAIE * max(a.length, b.length):
+                continue  # les deux faces d'une baie ont des largeurs voisines (ébrasement toléré)
             (ax, ay), (bx, by) = a.coords
             proj_a = sorted([0.0, (bx - ax) * ux + (by - ay) * uy])
             proj_b = sorted([(px - ax) * ux + (py - ay) * uy for px, py in b.coords])
@@ -173,12 +184,12 @@ def _grouper_ponts(ponts: list[LineString], epaisseur_max: float) -> list[tuple[
         groupes.setdefault(racine(i), []).append(i)
     resultat = []
     for membres in groupes.values():
+        if len(membres) < 2:
+            continue
         pts = [c for i in membres for c in ponts[i].coords]
         emprise = shapely.MultiPoint(pts).convex_hull
         largeur = sum(ponts[i].length for i in membres) / len(membres)
-        if emprise.geom_type != "Polygon":  # pont isolé (mur en simple trait)
-            emprise = ponts[membres[0]].buffer(1e-3, cap_style="flat")
-        resultat.append((emprise, largeur, infos[membres[0]]))
+        resultat.append((emprise, largeur, infos[membres[0]], membres))
     return resultat
 
 
@@ -295,8 +306,9 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
     segs = _segments(entree.murs, tol)
     if not segs:
         return ResultatPlan([], [], [], [], {"traits_murs": 0})
-    ponts = _ponts(segs, p)
-    baies = _grouper_ponts(ponts, p.epaisseur_mur_max_m)
+    candidats = _ponts(segs, p)
+    baies = _grouper_ponts(candidats, p.epaisseur_mur_max_m)
+    ponts = [candidats[i] for *_, membres in baies for i in membres]
     faces = [f for f in polygonize(unary_union(MultiLineString([s.coords for s in segs + ponts]))) if f.area > 1e-6]
 
     textes_par_face: dict[int, list[Texte]] = {}
@@ -313,7 +325,7 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
     sans_nom = 0
     for i, face in enumerate(faces):
         if any(face.intersection(b).area >= 0.5 * face.area and face.area <= 1.5 * b.area + 1e-6
-               for b, _, _ in baies):
+               for b, *_ in baies):
             continue  # face d'une baie
         etiq = _lire_etiquettes(textes_par_face.get(i, []))
         epaisseur = 2 * face.area / face.length
@@ -354,7 +366,7 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
         if o.type == "baie":
             o.type = "porte" if nb_pieces.get(j, 0) >= 2 else "fenetre"
             o.indice = ("entre deux pièces" if o.type == "porte" else "en façade") + " (ni battant ni vitrage dessiné)"
-    stats = {"traits_murs": len(segs), "ponts": len(ponts), "faces": len(faces), "pieces": len(pieces),
+    stats = {"traits_murs": len(segs), "ponts": len(ponts), "ponts_rejetes": len(candidats) - len(ponts), "faces": len(faces), "pieces": len(pieces),
              "murs": len(murs), "ouvertures": len(ouvertures)}
     return ResultatPlan(pieces, murs, ouvertures, liens, stats)
 
@@ -365,7 +377,7 @@ def _typer_baies(baies, entree: EntreePlan, tol: float) -> list[OuvertureDetecte
     courbes = [LineString(c) for c in entree.courbes if len(c) >= 2]
     arbre_courbes = STRtree(courbes) if courbes else None
     resultat = []
-    for emprise, largeur, (ux, uy) in baies:
+    for emprise, largeur, (ux, uy), _ in baies:
         zone = emprise.buffer(largeur * 1.2)
         arc = False
         if arbre_courbes is not None:
@@ -374,7 +386,8 @@ def _typer_baies(baies, entree: EntreePlan, tol: float) -> list[OuvertureDetecte
                 xs, ys = c.xy
                 etendue = max(max(xs) - min(xs), max(ys) - min(ys))
                 bouts = [Point(c.coords[0]), Point(c.coords[-1])]
-                if 0.6 * largeur <= etendue <= 1.4 * largeur and \
+                # 0,4 × largeur : un vantail de porte double
+                if 0.4 * largeur <= etendue <= 1.4 * largeur and \
                         min(b.distance(emprise) for b in bouts) <= 0.15 * largeur + tol:
                     arc = True
                     break
