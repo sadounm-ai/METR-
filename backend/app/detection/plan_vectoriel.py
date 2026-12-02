@@ -287,7 +287,9 @@ def _prolongements(segs: list[LineString], longueur_max: float, tol: float) -> l
                     if d > tol and (meilleur is None or d < meilleur[0]):
                         meilleur = (d, c)
             if meilleur is not None:
-                coupes.append(LineString([(px, py), meilleur[1]]))
+                # la coupe déborde de `tol` à chaque bout pour franchir franchement les contours (sans grille)
+                hx, hy = meilleur[1]
+                coupes.append(LineString([(px - dx * tol, py - dy * tol), (hx + dx * tol, hy + dy * tol)]))
     return coupes
 
 
@@ -299,7 +301,7 @@ def _decouper_murs(faces_murs: list[Polygon], coupes: list[LineString], commun: 
     for face in faces_murs:
         utiles = []
         if arbre is not None:
-            zone = face.buffer(tol)
+            zone = face.buffer(2 * tol)
             utiles = [coupes[k] for k in arbre.query(face) if coupes[k].within(zone)]
         if utiles:
             noeuds = unary_union([face.boundary, *utiles])
