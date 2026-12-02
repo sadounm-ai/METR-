@@ -32,6 +32,8 @@ class Settings:
     llm_provider: str = "anthropic"
     anthropic_api_key: str = field(default="", repr=False)
     llm_model: str = ""
+    llm_effort: str = "medium"
+    llm_max_tours: int = 8
     ollama_url: str = ""
     ollama_model: str = ""
     oda_converter_path: str = ""
@@ -51,6 +53,8 @@ def charger_settings() -> Settings:
         llm_provider=os.getenv("LLM_PROVIDER", "anthropic"),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", ""),
         llm_model=os.getenv("LLM_MODEL", ""),
+        llm_effort=os.getenv("LLM_EFFORT", "medium"),
+        llm_max_tours=int(os.getenv("LLM_MAX_TOURS", "8") or 8),
         ollama_url=os.getenv("OLLAMA_URL", ""),
         ollama_model=os.getenv("OLLAMA_MODEL", ""),
         oda_converter_path=os.getenv("ODA_CONVERTER_PATH", ""),

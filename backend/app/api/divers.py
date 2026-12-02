@@ -20,8 +20,9 @@ def sante():
 @router.get("/config")
 def config(cfg=Depends(reglages)):
     """Configuration visible par l'interface (jamais la clé API)."""
+    modele = (cfg.ollama_model if cfg.llm_provider == "ollama" else cfg.llm_model) if cfg.llm_enabled else None
     return {"llm_enabled": cfg.llm_enabled, "llm_provider": cfg.llm_provider if cfg.llm_enabled else None,
-            "llm_model": cfg.llm_model if cfg.llm_enabled else None,
+            "llm_model": modele,
             "cle_api_presente": bool(cfg.anthropic_api_key)}
 
 
