@@ -1,0 +1,27 @@
+﻿MétréLocal – mode d'emploi (installation par MetreLocal-Setup.exe)
+=================================================================
+
+Lancer : icône « MétréLocal » du Bureau ou du menu Démarrer. Une petite fenêtre « serveur local » s'ouvre
+(réduite dans la barre des tâches) et le navigateur affiche http://localhost:8000.
+Fermer cette fenêtre arrête MétréLocal. Aucune connexion Internet n'est nécessaire.
+
+Vos projets : menu Démarrer > MétréLocal > Dossier des projets (sous-dossier data du dossier d'installation,
+par défaut %LOCALAPPDATA%\Programs\MetreLocal). Sauvegardez ce dossier régulièrement.
+
+Mise à jour : lancez le nouveau MetreLocal-Setup.exe ; vos projets (data) et votre configuration (.env) sont
+conservés. Les règles de métré (dossier rules) sont remplacées par celles de la nouvelle version : si vous les avez
+modifiées, sauvegardez-les avant.
+
+Assistant IA (facultatif) : ouvrez le fichier .env du dossier d'installation avec le Bloc-notes, mettez
+LLM_ENABLED=true et votre clé ANTHROPIC_API_KEY (ou LLM_PROVIDER=ollama pour un modèle local), puis relancez.
+
+Plans scannés : pour lire les textes (noms de pièces, cotes), installez Tesseract (« Tesseract at UB Mannheim »,
+cocher la langue French). Sans lui, les scans restent utilisables (pièces « Local n », échelle à caler).
+
+DWG : installez ODA File Converter (gratuit, opendesign.com) et vérifiez ODA_CONVERTER_PATH dans .env ;
+sinon exportez un DXF depuis votre logiciel de CAO.
+
+Port 8000 déjà utilisé par un autre logiciel : fermez-le, ou changez le port dans windows\MetreLocal.bat.
+
+Désinstaller : Paramètres Windows > Applications > MétréLocal, ou menu Démarrer > MétréLocal > Désinstaller.
+Il vous est demandé si vos projets doivent être conservés.

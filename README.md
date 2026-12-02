@@ -20,7 +20,17 @@ Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
 ## Installation et lancement
 
-### Windows – installation autonome (recommandé)
+### Windows – installeur `MetreLocal-Setup-x.y.z.exe` (recommandé)
+Double-cliquez le setup : assistant classique (Suivant > Installer > Terminer), **sans droits administrateur ni
+connexion Internet**. Il contient Python 3.12 embarqué, les bibliothèques aux versions testées et le runtime Visual C++
+(signé Microsoft). Installation dans `%LOCALAPPDATA%\Programs\MetreLocal`, icônes Bureau et menu Démarrer, entrée
+dans « Applications » de Windows ; une mise à jour conserve `data` (projets) et `.env`. Le setup n'étant pas signé
+numériquement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : « Informations
+complémentaires » > « Exécuter quand même ».
+Fabriquer le setup (développeur, Linux ou Windows avec NSIS 3) : `python windows/fabriquer_setup.py --version 0.6.0`
+(→ `paquets/MetreLocal-Setup-0.6.0.exe` et son empreinte `.sha256`).
+
+### Windows – installation par script (alternative)
 1. Décompressez l'archive `MetreLocal-windows-AAAAMMJJ.zip` dans vos Documents (pas dans « Program Files »).
 2. Double-cliquez **`windows\installer.bat`** : sans droits administrateur, il installe Python 3.12 pour votre
    compte s'il manque, les bibliothèques aux versions testées (`backend/contraintes-windows.txt`) dans `.venv`, crée

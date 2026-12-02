@@ -5,10 +5,12 @@ setlocal
 chcp 65001 >nul
 cd /d "%~dp0.."
 set "RACINE=%CD%"
-set "PY=%RACINE%\.venv\Scripts\python.exe"
+rem Python embarque (setup.exe), sinon environnement .venv (installer.bat)
+set "PY=%RACINE%\python\python.exe"
+if not exist "%PY%" set "PY=%RACINE%\.venv\Scripts\python.exe"
 set "URL=http://localhost:8000"
 if not exist "%PY%" (
-  echo MetreLocal n'est pas installe : double-cliquez windows\installer.bat
+  echo MetreLocal n'est pas installe : lancez MetreLocal-Setup.exe ou windows\installer.bat
   pause
   exit /b 1
 )
