@@ -62,8 +62,9 @@ detection_plan:
   # Largeur d'une baie que l'on referme pour isoler les pièces (m)
   largeur_baie_min_m: 0.40
   largeur_baie_max_m: 3.00
-  # Une face plus mince que ceci (2 × surface / périmètre) et sans étiquette est un mur (m)
-  epaisseur_mur_max_m: 0.50
+  # Épaisseur maximale d'un mur (m) : une face plus mince (2 × surface / périmètre) et sans étiquette est un mur ;
+  # c'est aussi l'écart maximal entre les deux faces d'une même baie. 0,60 couvre les murs anciens en pierre.
+  epaisseur_mur_max_m: 0.60
   # Une face sans étiquette plus petite que ceci est ignorée (gaine, trémie de détail) (m²)
   surface_piece_min_m2: 0.80
   # Écart toléré entre la surface affichée sur le plan et la surface détectée avant alerte orange (%)
@@ -78,7 +79,7 @@ detection_plan:
   # Type de mur selon l'épaisseur détectée (premier type dont l'épaisseur maximale convient)
   types_murs:
     - {nom: Cloison, epaisseur_max_m: 0.12}
-    - {nom: Mur, epaisseur_max_m: 0.50}
+    - {nom: Mur, epaisseur_max_m: 0.60}
 
 # Valeurs proposées (jamais appliquées en silence : confiance rouge + question à l'utilisateur)
 valeurs_proposees:

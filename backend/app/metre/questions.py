@@ -82,6 +82,7 @@ def repondre(s: Session, q: QuestionAssistant, valeur: str, acteur: str = "utili
             raise ReponseInvalide("Page introuvable")
         q.valeur_retenue = valeur
         q.statut = "répondue"
+        s.flush()  # la ré-analyse de la page efface les questions encore ouvertes : celle-ci ne l'est plus
         avant, apres = _repondre_page(s, page, champ, valeur, commun, acteur)
         journaliser(s, acteur=acteur, action=f"réponse à la question {q.id} ({q.objet})", projet_id=q.projet_id,
                     avant=avant, apres=apres)

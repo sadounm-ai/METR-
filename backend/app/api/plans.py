@@ -64,7 +64,7 @@ def caler(page_id: int, c: Calage, s: Session = Depends(get_session), cat=Depend
         raise HTTPException(422, "Indiquez soit « echelle », soit p1, p2 et distance_m")
     bilan = caler_echelle(s, page, round(n, 3), cat.commun)
     s.commit()
-    return {"echelle": n, **bilan}
+    return {**bilan, "echelle_texte": bilan.get("echelle"), "echelle": n}
 
 
 @router.post("/{page_id}/detecter")

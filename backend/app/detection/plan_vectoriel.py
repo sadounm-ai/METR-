@@ -28,6 +28,8 @@ _RE_NUMERO = re.compile(r"^[a-z]?\d{1,4}[a-z]?$")
 # Rapport minimal entre les largeurs des deux faces d'une même baie : règle géométrique de cohérence du dessin
 # (pas un seuil de métré), d'où sa place ici plutôt que dans les règles métier.
 RAPPORT_LARGEURS_BAIE = 0.7
+# Précision numérique du nouage des traits (0,1 mm) : sans effet mesurable sur les surfaces.
+PRECISION_NOUAGE_M = 1e-4
 
 
 @dataclass
@@ -76,12 +78,45 @@ class ResultatPlan:
 
 
 def _segments(lignes: list[LineString], tol: float) -> list[LineString]:
+    """Découpe en segments et accroche les extrémités distantes de moins de `tol` sur un même point.
+
+    L'accrochage se fait par voisinage (premier point rencontré), sans grille : les coordonnées exactes du dessin
+    sont conservées, seules les petites imprécisions de raccord sont corrigées."""
+    grille: dict[tuple[int, int], list[tuple[float, float]]] = {}
+
+    def accrocher(p: tuple[float, float]) -> tuple[float, float]:
+        cx, cy = int(math.floor(p[0] / tol)), int(math.floor(p[1] / tol))
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for q in grille.get((cx + dx, cy + dy), ()):
+                    if math.dist(p, q) <= tol:
+                        return q
+        grille.setdefault((cx, cy), []).append(p)
+        return p
+
     out = []
     for ligne in lignes:
-        g = shapely.set_precision(ligne, tol)
-        for part in getattr(g, "geoms", [g]):
-            c = list(part.coords)
-            out += [LineString([c[i], c[i + 1]]) for i in range(len(c) - 1) if c[i] != c[i + 1]]
+        c = [accrocher(tuple(pt[:2])) for pt in ligne.coords]
+        out += [LineString([c[i], c[i + 1]]) for i in range(len(c) - 1) if c[i] != c[i + 1]]
+    # Jonctions en T : une extrémité qui s'arrête à moins de `tol` d'un autre trait est projetée sur ce trait.
+    if out:
+        arbre = STRtree(out)
+        deplacements: dict[tuple[float, float], tuple[float, float]] = {}
+        for k, seg in enumerate(out):
+            for p in (seg.coords[0], seg.coords[-1]):
+                if p in deplacements:
+                    continue
+                pt = Point(p)
+                for j in arbre.query(pt.buffer(tol)):
+                    t = out[j]
+                    if j == k or p in (t.coords[0], t.coords[-1]) or t.distance(pt) > tol or t.distance(pt) == 0:
+                        continue
+                    proj = t.interpolate(t.project(pt))
+                    deplacements[p] = (proj.x, proj.y)
+                    break
+        if deplacements:
+            out = [LineString([deplacements.get(c, c) for c in seg.coords]) for seg in out]
+            out = [seg for seg in out if seg.length > 0]
     return out
 
 
@@ -145,7 +180,7 @@ def _ponts(segs: list[LineString], p) -> list[LineString]:
     return list(ponts.values())
 
 
-def _grouper_ponts(ponts: list[LineString], epaisseur_max: float
+def _grouper_ponts(ponts: list[LineString], epaisseur_max: float, tol: float
                    ) -> list[tuple[Polygon, float, tuple[float, float], list[int]]]:
     """Regroupe les ponts parallèles d'une même baie (une face de mur de chaque côté).
 
@@ -169,7 +204,7 @@ def _grouper_ponts(ponts: list[LineString], epaisseur_max: float
         for j in range(i + 1, len(ponts)):
             b = ponts[j]
             ux, uy = infos[i]
-            if abs(ux * infos[j][0] + uy * infos[j][1]) < 0.999 or a.distance(b) > epaisseur_max:
+            if abs(ux * infos[j][0] + uy * infos[j][1]) < 0.999 or a.distance(b) > epaisseur_max + tol:
                 continue
             if min(a.length, b.length) < RAPPORT_LARGEURS_BAIE * max(a.length, b.length):
                 continue  # les deux faces d'une baie ont des largeurs voisines (ébrasement toléré)
@@ -277,8 +312,8 @@ def _decouper_murs(faces_murs: list[Polygon], coupes: list[LineString], commun: 
         c = list(r.exterior.coords)[:3] if r.geom_type == "Polygon" else [(0, 0), (0, 0), (0, 0)]
         a, b = math.dist(c[0], c[1]), math.dist(c[1], c[2])
         return min(a, b), max(a, b)
-    murs_ = [m for m in morceaux if dims(m)[1] > p.epaisseur_mur_max_m]
-    noeuds_ = [m for m in morceaux if dims(m)[1] <= p.epaisseur_mur_max_m]
+    murs_ = [m for m in morceaux if dims(m)[1] > p.epaisseur_mur_max_m + tol]
+    noeuds_ = [m for m in morceaux if dims(m)[1] <= p.epaisseur_mur_max_m + tol]
     for n in noeuds_:
         voisins = [(m.buffer(tol).intersection(n.boundary).length, i) for i, m in enumerate(murs_)]
         voisins = [v for v in voisins if v[0] > tol]
@@ -307,9 +342,11 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
     if not segs:
         return ResultatPlan([], [], [], [], {"traits_murs": 0})
     candidats = _ponts(segs, p)
-    baies = _grouper_ponts(candidats, p.epaisseur_mur_max_m)
+    baies = _grouper_ponts(candidats, p.epaisseur_mur_max_m, tol)
     ponts = [candidats[i] for *_, membres in baies for i in membres]
-    faces = [f for f in polygonize(unary_union(MultiLineString([s.coords for s in segs + ponts]))) if f.area > 1e-6]
+    # Nouage à 0,1 mm : rend robustes les intersections presque exactes sans déformer les pièces.
+    reseau = shapely.set_precision(MultiLineString([x.coords for x in segs + ponts]), PRECISION_NOUAGE_M)
+    faces = [f for f in polygonize(unary_union(reseau)) if f.area > 1e-6]
 
     textes_par_face: dict[int, list[Texte]] = {}
     arbre_faces = STRtree(faces)
@@ -337,7 +374,7 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
                 nom = " / ".join(distincts)
                 alertes["etiquettes"] = (f"orange:plusieurs étiquettes dans la même zone ({', '.join(distincts)}) : "
                                          "baie trop large ou cloison non dessinée ?")
-        elif epaisseur <= p.epaisseur_mur_max_m:
+        elif epaisseur <= p.epaisseur_mur_max_m + tol:
             faces_murs.append(face)
             continue
         elif face.area < p.surface_piece_min_m2:
@@ -354,7 +391,7 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
                                       f"{nombre_fr(face.area)} m² (écart {nombre_fr(ecart, 1)} %)")
         pieces.append(piece)
 
-    murs = _decouper_murs(faces_murs, _prolongements(segs, p.epaisseur_mur_max_m, tol), commun)
+    murs = _decouper_murs(faces_murs, _prolongements(segs, p.epaisseur_mur_max_m + tol, tol), commun)
     ouvertures = _typer_baies(baies, entree, tol)
     liens = associer_ouvertures({i: pc.polygone for i, pc in enumerate(pieces)},
                                 {j: (o.emprise, o.largeur) for j, o in enumerate(ouvertures)},
