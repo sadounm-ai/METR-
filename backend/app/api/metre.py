@@ -24,7 +24,8 @@ def calculer(projet_id: int, lot: list[str] | None = Query(None), s: Session = D
         raise HTTPException(422, str(exc)) from exc
 
 
-def _ligne_out(l: LigneMetre, regle: Regle, piece: Piece | None, page: PagePlan | None, fichier: Fichier | None):
+def _ligne_out(l: LigneMetre, regle: Regle, piece: Piece | None, page: PagePlan | None, fichier: Fichier | None,
+               valides: dict | None = None):
     source = ""
     if fichier is not None and page is not None:
         source = f"{fichier.nom} – {page.libelle}"
@@ -32,6 +33,7 @@ def _ligne_out(l: LigneMetre, regle: Regle, piece: Piece | None, page: PagePlan 
         id=l.id, lot=l.lot, ouvrage=l.ouvrage, unite=l.unite, quantite=l.quantite,
         quantite_calculee=l.quantite_calculee, formule_detail=l.formule_detail, forcee=l.forcee,
         commentaire=l.commentaire, confiance=l.confiance, article_dpgf_defaut=l.article_dpgf_defaut,
+        article_dpgf=(valides or {}).get(regle.code).code if (valides or {}).get(regle.code) else "",
         regle_code=regle.code, piece_id=l.piece_id, piece_nom=piece.nom if piece else "",
         piece_numero=piece.numero if piece else "", logement=piece.logement if piece else "",
         niveau=(fichier.niveau or page.libelle) if fichier and page else "", ouverture_id=l.ouverture_id,
@@ -49,7 +51,9 @@ def lignes(projet_id: int, s: Session = Depends(get_session)):
         .outerjoin(Fichier, Fichier.id == PagePlan.fichier_id)
         .where(LigneMetre.projet_id == projet_id)
         .order_by(LigneMetre.lot, Regle.id, PagePlan.id, Piece.numero, LigneMetre.id)).all()
-    return [_ligne_out(*r) for r in rows]
+    from app.dpgf.service import articles_valides
+    valides = articles_valides(s, projet_id)
+    return [_ligne_out(*r, valides=valides) for r in rows]
 
 
 @router.patch("/lignes/{ligne_id}", response_model=LigneOut)

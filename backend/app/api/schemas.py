@@ -83,6 +83,7 @@ class LigneOut(BaseModel):
     commentaire: str
     confiance: str
     article_dpgf_defaut: str
+    article_dpgf: str = ""
     regle_code: str
     piece_id: int | None
     piece_nom: str

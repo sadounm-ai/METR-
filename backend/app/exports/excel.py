@@ -150,11 +150,12 @@ def _recapitulatif(wb: Workbook, d: DonneesMetre) -> None:
     ws["A1"].font = Font(bold=True, size=14)
     ws["A2"] = f"{d.projet.adresse} – phase {d.projet.phase} – établi le {d.date:%d/%m/%Y}"
     ws["A3"] = "Quantités reliées à l'onglet « Détail » (colonne « Qté retenue ») : toute correction du détail est reportée ici."
-    entetes = ["Article", "Désignation", "U", "Quantité", "PU (€ HT)", "Montant (€ HT)"]
+    entetes = ["Article", "Désignation", "U", "Quantité", "PU (€ HT)", "Montant (€ HT)", "Qté DPGF client",
+               "Écart métré / DPGF"]
     for i, t in enumerate(entetes, start=1):
         c = ws.cell(row=5, column=i, value=t)
         c.font, c.fill = Font(bold=True, color="FFFFFF"), FOND_TITRE
-    for col, largeur in zip("ABCDEF", (12, 60, 6, 14, 12, 16)):
+    for col, largeur in zip("ABCDEFGH", (12, 60, 6, 14, 12, 16, 14, 14)):
         ws.column_dimensions[col].width = largeur
     articles: dict[str, dict[tuple[str, str, str], None]] = {}
     for l in d.lignes:
@@ -164,7 +165,7 @@ def _recapitulatif(wb: Workbook, d: DonneesMetre) -> None:
     plage = 100000
     for lot in sorted(articles):
         ws.cell(row=r, column=1, value=lot).font = GRAS
-        for col in range(1, 7):
+        for col in range(1, 9):
             ws.cell(row=r, column=col).fill = FOND_LOT
         r += 1
         debut = r
@@ -180,6 +181,10 @@ def _recapitulatif(wb: Workbook, d: DonneesMetre) -> None:
             ws.cell(row=r, column=5).fill = FOND_SAISIE
             m = ws.cell(row=r, column=6, value=f"=IF(E{r}=\"\",0,ROUND(D{r}*E{r},2))")
             m.number_format = NOMBRE
+            client = d.quantites_client.get((article, ouvrage))
+            if client is not None:
+                ws.cell(row=r, column=7, value=client).number_format = NOMBRE
+                ws.cell(row=r, column=8, value=f"=IF(G{r}=0,\"\",D{r}/G{r}-1)").number_format = "0.0%"
             r += 1
         ws.cell(row=r, column=2, value=f"Sous-total {lot}").font = GRAS
         st = ws.cell(row=r, column=6, value=f"=SUBTOTAL(9,F{debut}:F{r - 1})")

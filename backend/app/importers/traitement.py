@@ -16,7 +16,7 @@ from app.rules_engine.schemas import Catalogue
 log = logging.getLogger(__name__)
 A_TRAITER_MANUELLEMENT = "à traiter manuellement"
 EN_ATTENTE = {"dwg": "en attente (lot 5)", "dxf": "en attente (lot 5)", "image": "en attente (lot 5)",
-              "dpgf": "en attente (lot 4)", "prix": "en attente (lot 6)"}
+              "prix": "en attente (lot 6)"}
 
 
 def traiter_fichier(s: Session, fichier: Fichier, catalogue: Catalogue) -> None:
@@ -48,6 +48,14 @@ def traiter_fichier(s: Session, fichier: Fichier, catalogue: Catalogue) -> None:
                                f"{bilan['questions']} question(s)")
             if bilan["avertissements"]:
                 fichier.message += " ; " + " ; ".join(bilan["avertissements"])
+        elif fichier.type == "dpgf":
+            from app.dpgf.service import importer_dpgf, proposer_rattachements
+            bilan = importer_dpgf(s, fichier)
+            fichier.statut = "analysé"
+            fichier.message = (f"DPGF : {bilan['articles']} article(s), {bilan['chapitres']} chapitre(s)"
+                               + (f" ; {len(bilan['avertissements'])} avertissement(s)" if bilan["avertissements"] else ""))
+            s.flush()
+            proposer_rattachements(s, fichier.projet_id, catalogue)
         else:
             fichier.statut = EN_ATTENTE.get(fichier.type, "importé")
         s.flush()

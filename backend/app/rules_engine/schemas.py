@@ -25,6 +25,13 @@ class DeductionDef(BaseModel):
         return self
 
 
+class RattachementRegleDef(BaseModel):
+    """Ce que désigne la règle, pour la rapprocher d'un article de DPGF."""
+    support: str | None = None
+    type_piece: Literal["seche", "humide"] | None = None
+    mots_cles: list[str] = Field(default_factory=list)
+
+
 class RegleDef(BaseModel):
     code: str
     ouvrage: str
@@ -35,6 +42,7 @@ class RegleDef(BaseModel):
     formule: str
     deductions: list[DeductionDef] = Field(default_factory=list)
     article_dpgf_defaut: str = ""
+    rattachement: RattachementRegleDef = Field(default_factory=RattachementRegleDef)
     lot: str = ""
 
     @model_validator(mode="after")
@@ -94,6 +102,20 @@ class ValeursProposeesDef(BaseModel):
     profondeur_baie_m: float = Field(gt=0, default=0.20)
 
 
+class RattachementCommunDef(BaseModel):
+    seuil_proposition: float = Field(ge=0, le=1)
+    poids: dict[Literal["support", "type_piece", "unite", "texte"], float]
+    supports: dict[str, list[str]]
+    types_piece: dict[Literal["seche", "humide"], list[str]]
+    mots_vides: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _poids(self):
+        if abs(sum(self.poids.values()) - 1) > 1e-6 or set(self.poids) != {"support", "type_piece", "unite", "texte"}:
+            raise ValueError("rattachement.poids : support, type_piece, unite et texte, de somme 1")
+        return self
+
+
 class CommunDef(BaseModel):
     hsp_par_defaut: float = Field(gt=0)
     type_piece_par_defaut: Literal["seche", "humide"]
@@ -101,6 +123,7 @@ class CommunDef(BaseModel):
     detection: DetectionDef
     detection_plan: DetectionPlanDef
     valeurs_proposees: ValeursProposeesDef
+    rattachement: RattachementCommunDef
 
 
 class Catalogue(BaseModel):

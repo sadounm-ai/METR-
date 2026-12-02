@@ -108,5 +108,8 @@ def calculer_projet(s: Session, projet_id: int, catalogue: Catalogue, lots: list
              "lignes_forcees_orphelines": len(forcees), "non_calculees": erreurs}
     journaliser(s, acteur=acteur, action="calcul du métré", projet_id=projet_id,
                 avant={"lignes": total_avant}, apres=bilan)
+    s.flush()
+    from app.dpgf.service import appliquer_aux_lignes  # import local : évite un cycle
+    appliquer_aux_lignes(s, projet_id)
     s.commit()
     return bilan

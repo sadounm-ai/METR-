@@ -16,6 +16,7 @@ regles:
         seuil_m2: 0.50
         ajouter_tableaux: false
     article_dpgf_defaut: "09.02.01"
+    rattachement: {support: murs, type_piece: seche}
 
   - code: peinture.murs.humides
     ouvrage: "Peinture murs pièces humides"
@@ -28,6 +29,7 @@ regles:
         seuil_m2: 0.50
         ajouter_tableaux: false
     article_dpgf_defaut: "09.02.02"
+    rattachement: {support: murs, type_piece: humide}
 
   - code: peinture.plafonds.seches
     ouvrage: "Peinture plafonds pièces sèches"
@@ -35,6 +37,7 @@ regles:
     filtre_pieces: {type: seche}
     formule: "surface"
     article_dpgf_defaut: "09.03.01"
+    rattachement: {support: plafonds, type_piece: seche}
 
   - code: peinture.plafonds.humides
     ouvrage: "Peinture plafonds pièces humides"
@@ -42,6 +45,7 @@ regles:
     filtre_pieces: {type: humide}
     formule: "surface"
     article_dpgf_defaut: "09.03.02"
+    rattachement: {support: plafonds, type_piece: humide}
 
   - code: peinture.boiseries.portes
     ouvrage: "Peinture boiseries – portes (une face par pièce)"
@@ -50,3 +54,4 @@ regles:
     filtre_ouvertures: {type: porte}
     formule: "largeur * hauteur"
     article_dpgf_defaut: "09.04.01"
+    rattachement: {support: portes}

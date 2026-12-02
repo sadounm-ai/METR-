@@ -59,3 +59,12 @@ def recalculer(tmp_path_factory):
                        check=True, capture_output=True, timeout=180)
         return openpyxl.load_workbook(sortie / chemin.name, data_only=True)
     return _recalculer
+
+
+@pytest.fixture(scope="session")
+def dpgf_exemples(tmp_path_factory):
+    sys.path.insert(0, str(RACINE / "samples" / "dpgf"))
+    from generer_dpgf_exemples import generer
+    d = tmp_path_factory.mktemp("dpgf")
+    reference = generer(d, d / "reference_dpgf.xlsx")
+    return d, reference

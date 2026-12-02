@@ -64,6 +64,7 @@ class DonneesMetre:
     date: datetime
     groupes: list[GroupePiece]
     catalogue: Catalogue
+    quantites_client: dict[tuple[str, str], float | None] = field(default_factory=dict)
 
     @property
     def lignes(self) -> list[LigneExport]:
@@ -91,6 +92,8 @@ def rassembler(s: Session, projet_id: int, catalogue: Catalogue) -> DonneesMetre
                             .join(Ouverture, Ouverture.id == PieceOuverture.ouverture_id)
                             .where(PieceOuverture.piece_id.in_(ids_pieces))).all():
         ouvertures.setdefault(pid, []).append(o)
+    from app.dpgf.service import articles_valides  # import local : évite un cycle
+    valides = articles_valides(s, projet_id)
     groupes: dict[object, GroupePiece] = {}
     for l, regle, piece, page, fichier in rows:
         try:
@@ -109,7 +112,10 @@ def rassembler(s: Session, projet_id: int, catalogue: Catalogue) -> DonneesMetre
                 groupes[cle] = GroupePiece(piece.id, piece.page_id, niveau, piece.logement, piece.numero, piece.nom,
                                            piece.type, g.area, g.length, piece.hsp, source, piece.geometrie)
         ouvs = sorted(ouvertures.get(piece.id, []), key=lambda o: o.nom) if piece is not None else []
-        ligne = LigneExport(l.id, regle.code, rdef, l.lot, l.ouvrage, l.unite, l.article_dpgf_defaut, l.quantite,
+        article, ouvrage = l.article_dpgf_defaut, l.ouvrage
+        if regle.code in valides:  # rattachement validé : code et libellé du DPGF du client
+            article, ouvrage = valides[regle.code].code, valides[regle.code].libelle
+        ligne = LigneExport(l.id, regle.code, rdef, l.lot, ouvrage, l.unite, article, l.quantite,
                             l.quantite_calculee, l.forcee, l.commentaire, l.confiance, l.formule_detail)
         if l.ouverture_id:
             o = next((x for x in ouvs if x.id == l.ouverture_id), None) or s.get(Ouverture, l.ouverture_id)
@@ -118,4 +124,5 @@ def rassembler(s: Session, projet_id: int, catalogue: Catalogue) -> DonneesMetre
             ligne.deductions = [(d, _ouv(o)) for d in rdef.deductions for o in ouvs if o.type in d.types]
         groupes[cle].lignes.append(ligne)
     ordonnes = [g for k, g in groupes.items() if k != "manuel"] + ([groupes["manuel"]] if "manuel" in groupes else [])
-    return DonneesMetre(projet, datetime.now(), ordonnes, catalogue)
+    clients = {(a.code, a.libelle): a.quantite_client for a in valides.values()}
+    return DonneesMetre(projet, datetime.now(), ordonnes, catalogue, clients)

@@ -88,3 +88,25 @@ valeurs_proposees:
   allege_fenetre_m: 0.95
   # Épaisseur donnée à une baie dessinée à la main quand aucun mur ni pièce voisine ne la fixe (m)
   profondeur_baie_m: 0.20
+
+# Rattachement des ouvrages métrés aux articles d'un DPGF (proposition à valider par l'utilisateur).
+rattachement:
+  # Score minimal (0 à 1) pour proposer un article
+  seuil_proposition: 0.60
+  # Poids des critères (somme = 1)
+  poids: {support: 0.40, type_piece: 0.30, unite: 0.15, texte: 0.15}
+  # Vocabulaire (insensible casse/accents ; un « s » ou « x » final est toléré sur chaque mot)
+  supports:
+    murs: [mur, paroi, cloison, revetement mural, muraux, doublage]
+    plafonds: [plafond, sous face, sous-face, faux plafond]
+    portes: [porte, huisserie, boiserie, menuiserie interieure, menuiseries bois interieures, porte de distribution]
+    plinthes: [plinthe]
+    facades: [facade, ravalement, exterieur]
+    sols: [sol, parquet, carrelage, revetement de sol]
+  types_piece:
+    seche: [piece seche, pieces seches, local sec, locaux secs, piece de vie, sejour, chambre, degagement]
+    humide: [piece humide, local humide, locaux humides, piece d eau, salle de bain, salles de bains, salle d eau,
+             sdb, wc, cuisine, anti humidite]
+  # Mots ignorés dans la comparaison des libellés
+  mots_vides: [de, des, du, la, le, les, l, d, sur, et, en, a, au, aux, pour, par, un, une, avec, dans, y, compris,
+               ou, deux, "2", couche, couches, face, faces]
