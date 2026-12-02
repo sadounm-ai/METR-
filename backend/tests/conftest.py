@@ -39,3 +39,23 @@ def client(tmp_path):
                    rules_dir=RACINE / "rules")
     with TestClient(creer_app(cfg)) as c:
         yield c
+
+
+@pytest.fixture(scope="session")
+def recalculer(tmp_path_factory):
+    """Recalcule un classeur avec LibreOffice (vraies formules) et le relit en valeurs."""
+    import shutil
+    import subprocess
+    if not shutil.which("soffice"):
+        pytest.skip("LibreOffice absent : recalcul des formules impossible")
+    import openpyxl
+    profil = tmp_path_factory.mktemp("lo_profil")
+
+    def _recalculer(chemin):
+        sortie = chemin.parent / "recalcule"
+        sortie.mkdir(exist_ok=True)
+        subprocess.run(["soffice", "--headless", "--norestore", f"-env:UserInstallation=file://{profil}",
+                        "--convert-to", "xlsx", "--outdir", str(sortie), str(chemin)],
+                       check=True, capture_output=True, timeout=180)
+        return openpyxl.load_workbook(sortie / chemin.name, data_only=True)
+    return _recalculer
