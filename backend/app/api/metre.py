@@ -48,7 +48,7 @@ def lignes(projet_id: int, s: Session = Depends(get_session)):
         .outerjoin(PagePlan, PagePlan.id == LigneMetre.page_id)
         .outerjoin(Fichier, Fichier.id == PagePlan.fichier_id)
         .where(LigneMetre.projet_id == projet_id)
-        .order_by(LigneMetre.lot, Regle.code, PagePlan.id, Piece.numero, LigneMetre.id)).all()
+        .order_by(LigneMetre.lot, Regle.id, PagePlan.id, Piece.numero, LigneMetre.id)).all()
     return [_ligne_out(*r) for r in rows]
 
 

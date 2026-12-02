@@ -12,6 +12,8 @@ from app.rules_engine.formule import evaluer, variables_utilisees
 from app.rules_engine.schemas import DeductionDef, RegleDef
 
 LIBELLES_OUVERTURE = {"porte": "porte", "fenetre": "fenêtre"}
+LIBELLES_VARIABLES = {"perimetre": "périmètre", "hsp": "HSP", "surface": "surface", "largeur": "largeur",
+                      "hauteur": "hauteur", "allege": "allège", "surface_ouverture": "surface baie"}
 
 
 class DonneeManquante(ValueError):
@@ -75,10 +77,12 @@ def _filtre_ok(objet: object, filtre: dict[str, str]) -> bool:
 
 def _formule_lisible(formule: str, variables: dict[str, float | None], resultat: float, unite: str) -> str:
     noms = sorted(variables_utilisees(formule), key=len, reverse=True)
-    expr_noms = formule.replace("*", "×")
+    expr_noms = formule
     expr_vals = formule
     for nom in noms:
+        expr_noms = re.sub(rf"\b{nom}\b", LIBELLES_VARIABLES.get(nom, nom), expr_noms)
         expr_vals = re.sub(rf"\b{nom}\b", nombre_fr(float(variables[nom])), expr_vals)
+    expr_noms = expr_noms.replace("*", "×")
     return f"{expr_noms} = {expr_vals.replace('*', '×')} = {nombre_fr(resultat)} {unite}"
 
 

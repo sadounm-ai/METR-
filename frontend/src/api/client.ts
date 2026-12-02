@@ -1,0 +1,89 @@
+// Client de l'API locale MétréLocal (même origine, proxifiée par Vite en développement).
+
+export interface Projet {
+  id: number; nom: string; adresse: string; phase: string; lots: string[]; archive: boolean; date_creation: string;
+}
+export interface Page {
+  id: number; num_page: number; libelle: string; largeur: number | null; hauteur: number | null; statut_detection: string;
+}
+export interface Fichier {
+  id: number; projet_id: number; type: string; nom: string; niveau: string; hash: string; taille: number;
+  statut: string; message: string; date_import: string; pages: Page[];
+}
+export interface Ligne {
+  id: number; lot: string; ouvrage: string; unite: string; quantite: number; quantite_calculee: number | null;
+  formule_detail: string; forcee: boolean; commentaire: string; confiance: Confiance; article_dpgf_defaut: string;
+  regle_code: string; piece_id: number | null; piece_nom: string; piece_numero: string; logement: string;
+  niveau: string; ouverture_id: number | null; page_id: number | null; source: string;
+}
+export type Confiance = "vert" | "orange" | "rouge";
+export interface Question {
+  id: number; objet: string; question: string; valeur_proposee: string | null; valeur_retenue: string | null;
+  statut: string;
+}
+export interface PieceGeo {
+  id: number; nom: string; numero: string; logement: string; type: string | null; hsp: number | null;
+  confiance: Confiance; surface: number; perimetre: number; contour: [number, number][]; centre: [number, number];
+  alertes: Record<string, string>; hsp_source: string; ouvertures: number[];
+}
+export interface Geometries {
+  page: { id: number; libelle: string; type: string };
+  pieces: PieceGeo[];
+  murs: { id: number; type: string; epaisseur: number | null; longueur: number | null; contour: [number, number][] }[];
+  ouvertures: { id: number; type: string; nom: string; largeur: number | null; hauteur: number | null;
+    allege: number | null; confiance: Confiance; contour: [number, number][] }[];
+}
+export interface BilanCalcul {
+  lots: string[]; pieces: number; lignes_calculees: number; lignes_forcees_conservees: number;
+  lignes_forcees_orphelines: number; non_calculees: string[];
+}
+export interface ResultatImport { importes: Fichier[]; refuses: { nom: string; message: string }[] }
+export interface JournalEntree { id: number; date: string; acteur: string; action: string; avant: string | null; apres: string | null }
+
+async function appel<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(url, init);
+  if (!r.ok) {
+    let message = `${r.status} ${r.statusText}`;
+    try {
+      const corps = await r.json();
+      if (typeof corps.detail === "string") message = corps.detail;
+      else if (corps.detail?.refuses) message = corps.detail.refuses.map((x: { nom: string; message: string }) => `${x.nom} : ${x.message}`).join("\n");
+      else message = JSON.stringify(corps.detail ?? corps);
+    } catch { /* corps non JSON */ }
+    throw new Error(message);
+  }
+  return r.json() as Promise<T>;
+}
+
+const json = (methode: string, corps: unknown): RequestInit => ({
+  method: methode, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps),
+});
+
+export const api = {
+  config: () => appel<{ llm_enabled: boolean; llm_model: string | null }>("/api/config"),
+  regles: () => appel<{ lots: Record<string, { lot: string; description: string }> }>("/api/regles"),
+  projets: (archives = false) => appel<Projet[]>(`/api/projets?archives=${archives}`),
+  projet: (id: number) => appel<Projet>(`/api/projets/${id}`),
+  creerProjet: (p: Pick<Projet, "nom" | "adresse" | "phase" | "lots">) => appel<Projet>("/api/projets", json("POST", p)),
+  modifierProjet: (id: number, p: Partial<Projet>) => appel<Projet>(`/api/projets/${id}`, json("PATCH", p)),
+  dupliquer: (id: number) => appel<Projet>(`/api/projets/${id}/dupliquer`, { method: "POST" }),
+  archiver: (id: number, archive = true) => appel<Projet>(`/api/projets/${id}/archiver?archive=${archive}`, { method: "POST" }),
+  fichiers: (id: number) => appel<Fichier[]>(`/api/projets/${id}/fichiers`),
+  importer: (id: number, fichiers: FileList | File[], niveau: string) => {
+    const fd = new FormData();
+    Array.from(fichiers).forEach((f) => fd.append("fichiers", f));
+    fd.append("niveau", niveau);
+    return appel<ResultatImport>(`/api/projets/${id}/fichiers`, { method: "POST", body: fd });
+  },
+  classer: (fichierId: number, niveau: string) => appel<Fichier>(`/api/fichiers/${fichierId}`, json("PATCH", { niveau })),
+  imagePage: (pageId: number, zoom: number) => `/api/pages/${pageId}/image?zoom=${zoom}`,
+  geometries: (pageId: number) => appel<Geometries>(`/api/pages/${pageId}/geometries`),
+  calculer: (id: number) => appel<BilanCalcul>(`/api/projets/${id}/metre/calculer`, { method: "POST" }),
+  lignes: (id: number) => appel<Ligne[]>(`/api/projets/${id}/metre`),
+  forcer: (ligneId: number, quantite: number | null, commentaire: string) =>
+    appel<Ligne>(`/api/lignes/${ligneId}`, json("PATCH", { quantite, commentaire })),
+  questions: (id: number) => appel<Question[]>(`/api/projets/${id}/questions`),
+  repondre: (questionId: number, valeur: string) =>
+    appel<Question>(`/api/questions/${questionId}/repondre`, json("POST", { valeur, relancer_calcul: true })),
+  journal: (id: number) => appel<JournalEntree[]>(`/api/projets/${id}/journal`),
+};
