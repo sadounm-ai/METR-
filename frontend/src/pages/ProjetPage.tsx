@@ -125,7 +125,7 @@ export default function ProjetPage({ projetId, onRetour }: { projetId: number; o
             {bilan.non_calculees.length > 0 && <> · <span className="erreur">{bilan.non_calculees.length} non calculée(s) : {bilan.non_calculees.join(" ; ")}</span></>}
           </p>
         )}
-        <PlanViewer selection={selection} version={version} pieceActive={pieceActive} onPiece={setPieceActive} />
+        <PlanViewer selection={selection} version={version} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={charger} />
         <MetreTable lignes={lignes} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={apresModification} />
       </section>
 

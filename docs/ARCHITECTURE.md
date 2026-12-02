@@ -11,8 +11,8 @@ Navigateur (React + Konva)
         │ REST /api
 FastAPI (backend/app)
   api/            routes projets, fichiers, métré, questions, divers
-  importers/      registry (types, refus EF-16), pdf/ (pages, rendu), ifc/ (lecteur pur + enregistrement)
-  detection/      classification sèche/humide, rattachement baie ↔ pièce (Shapely)
+  importers/      registry (types, refus EF-16), pdf/ (pages, rendu, extraction, analyse), ifc/ (lecteur + enregistrement)
+  detection/      primitives, échelle, plan_vectoriel (pièces/murs/baies), classification, rattachement (Shapely)
   rules_engine/   chargement + validation des YAML, évaluateur de formules sûr
   metre/          moteur (fonctions pures), service (calcul projet, forçages), questions (réponses)
   core/           config (.env), base, journal, formatage français
@@ -29,6 +29,14 @@ rules/*.yaml      règles par lot (aucun seuil dans le code)
 4. `POST /api/projets/{id}/metre/calculer` → `metre/service.calculer_projet` applique chaque règle YAML via
    `metre/moteur.calculer` et écrit les lignes avec leur `formule_detail`, leur confiance et leur source.
 5. Chaque action (import, calcul, forçage, réponse) est écrite dans la table `journal`.
+
+## Flux d'un plan PDF vectoriel (lot 2)
+1. `importers/pdf/extraction.extraire_page` : traits, courbes, aplats, textes en points PDF (page affichée).
+2. `detection/echelle.determiner_echelle` : cartouche + cotes → dénominateur et confiance.
+3. `importers/pdf/service.analyser_page` : conversion en mètres (matrice stockée), `detection/plan_vectoriel.detecter`
+   (accrochage → ponts de baies appariés → polygonisation → faces classées pièce / mur / baie), enregistrement,
+   questions par page. Une page sans échelle ou en échec passe en « échelle à caler » ou « à traiter manuellement ».
+4. `detection/plan_vectoriel` ne travaille qu'en mètres sur des lignes : il servira tel quel aux DXF (lot 5).
 
 ## Traçabilité d'une ligne
 `ligne_metre` → `regle` (code YAML) + `piece` (géométrie WKT en mètres) + `page_plan` (niveau IFC ou page PDF)

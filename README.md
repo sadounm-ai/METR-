@@ -12,7 +12,7 @@ Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 |---|---|---|
 | 0 – Socle | Projets (créer, ouvrir, dupliquer, archiver), import multi-fichiers classés par niveau, vignettes, plein écran, zoom et panoramique | ✅ recetté |
 | 1 – Métré IFC | IfcSpace, IfcWall, IfcDoor, IfcWindow, IfcSlab, IfcCovering + Qto ; règles du lot **Peinture** ; questions sur données manquantes ; quantités forcées ; journal | ✅ recetté sur l'IFC d'exemple |
-| 2 – PDF vectoriel | extraction traits/textes, calage d'échelle, détection | à faire |
+| 2 – PDF vectoriel | extraction des traits, courbes, aplats et textes ; échelle (cartouche, cotes, calage sur deux points) ; détection des pièces, murs et baies ; calques affichables | ✅ recetté sur 3 plans de synthèse (plans réels attendus) |
 | 3 – Corrections et exports | édition des formes, Excel avec formules, plan de repérage PDF | à faire |
 | 4 – Assistant et DPGF | | à faire |
 | 5 – DWG et plans scannés | | à faire |
@@ -56,7 +56,7 @@ cd frontend && npm install && npm run dev
 
 `.env` n'est jamais commité (voir `.gitignore`). La clé API n'apparaît ni dans le code ni dans les réponses de l'API.
 
-## Utilisation (parcours lots 0-1)
+## Utilisation (parcours lots 0-2)
 1. **Créer un projet** : nom, adresse, phase, lots (Peinture disponible).
 2. **Importer** des fichiers en choisissant leur niveau (RDC, R+1…) ; on peut reclasser ensuite. Formats : PDF, IFC,
    DXF/DWG, PNG/JPG, XLSX/XLS/CSV. Les RVT, PLN, DWF et Word sont refusés avec la conversion à faire.
@@ -67,6 +67,26 @@ cd frontend && npm install && npm run dev
    ou non, seuil). Double-clic sur une quantité pour la **forcer** (commentaire obligatoire, marquée « F »).
 5. Répondre aux **questions** (panneau de droite) : HSP absente, pièce ni clairement sèche ni humide… Le métré est
    recalculé et la réponse est journalisée (onglet **Journal**).
+
+### Plans PDF vectoriels (lot 2)
+À l'import, chaque page est analysée :
+- **Échelle** lue dans le cartouche (« Échelle 1/50 », « ECH. 1/100 »), vérifiée par les **cotes** du plan
+  (texte numérique posé sur une ligne de cote, en m, cm ou mm) et par les **surfaces affichées** dans les pièces.
+  Le bandeau au-dessus du plan indique l'échelle retenue, sa source et sa fiabilité (vert / orange / rouge).
+  Sans échelle, la page passe en « échelle à caler » et une question est posée.
+- **Caler l'échelle** : bouton 📏, cliquer les deux extrémités d'une cote connue (le clic s'aimante aux extrémités
+  de traits), saisir la distance réelle. La détection est relancée automatiquement.
+- **Détection** : les traits de murs (trait épais, calque « mur/cloison », ou aplat sombre) délimitent les pièces ;
+  les baies sont refermées pour séparer les pièces ; chaque pièce prend le nom de son étiquette. Une pièce sans
+  étiquette devient « Local n » (orange) ; une surface affichée différente de la surface détectée est signalée.
+- **Calques** : cases à cocher Plan, Traits murs, Autres traits, Textes, Pièces, Murs, Baies, pour contrôler ce que
+  le logiciel a reconnu. Survol d'une pièce ou d'une baie = détail (surface, HSP et sa source, hauteur proposée…).
+- Les hauteurs ne se lisent pas sur un plan : HSP du niveau, hauteur des portes et des fenêtres font l'objet
+  d'**une question par page**, avec une valeur proposée (`rules/commun.yaml`, rubrique `valeurs_proposees`). Tant
+  qu'elles ne sont pas confirmées, les lignes concernées restent en rouge.
+
+Réglages de détection : `rules/commun.yaml`, rubrique `detection_plan` (épaisseur de trait des murs, calques, largeur
+des baies, épaisseur maximale de mur, tolérances…).
 
 ## Règles de métré
 Fichiers YAML dans `rules/`, chargés et validés au démarrage (une erreur de formule ou de seuil empêche le démarrage
@@ -89,7 +109,19 @@ cd backend && ../.venv/bin/python -m pytest -q
 Le second script compare le métré de `samples/ifc/logement_exemple.ifc` au métré manuel de
 `benchmark/reference_lot1.yaml` (tolérance 1 %) et écrit `benchmark/rapports/recette_lot1.html`.
 
-Échantillons régénérables : `python samples/ifc/generer_ifc_exemple.py`, `python samples/pdf/generer_pdf_exemple.py`.
+**Banc de précision** (CDC §7.1, recette du lot 2) :
+```bash
+.venv/bin/python benchmark/banc_precision.py
+```
+Il lit `benchmark/reference.xlsx` (onglet `plans` : fichier, page, échelle connue ; onglet `pieces` : fichier, page,
+pièce, surface manuelle), importe chaque plan de `samples/pdf/reference/` (ou `--dossier`), compare et écrit
+`benchmark/rapports/banc_precision.html`. **Pour vos plans réels** : déposez les PDF dans un dossier, complétez un
+`reference.xlsx` au même format et lancez `banc_precision.py --reference … --dossier …`.
+
+Performance : `.venv/bin/python benchmark/perf_a1.py` (A1 de 9 logements + 20 000 traits parasites).
+
+Échantillons régénérables : `python samples/ifc/generer_ifc_exemple.py`, `python samples/pdf/generer_pdf_exemple.py`,
+`python samples/pdf/generer_plans_reference.py` (3 plans de référence + `benchmark/reference.xlsx`).
 
 ## Arborescence
 ```

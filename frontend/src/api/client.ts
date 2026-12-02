@@ -3,8 +3,17 @@
 export interface Projet {
   id: number; nom: string; adresse: string; phase: string; lots: string[]; archive: boolean; date_creation: string;
 }
+export interface InfosPage {
+  echelle_source?: string; echelle_confiance?: Confiance; echelle_message?: string; message?: string;
+  largeur_pt?: number; hauteur_pt?: number; statistiques?: Record<string, number>;
+}
 export interface Page {
   id: number; num_page: number; libelle: string; largeur: number | null; hauteur: number | null; statut_detection: string;
+  echelle: number | null; infos: InfosPage | null;
+}
+export interface Calques {
+  largeur: number; hauteur: number; traits_murs: number[]; traits_autres: number[]; courbes: number[][];
+  poches: number[][]; textes: { texte: string; x0: number; y0: number; x1: number; y1: number }[];
 }
 export interface Fichier {
   id: number; projet_id: number; type: string; nom: string; niveau: string; hash: string; taille: number;
@@ -27,11 +36,12 @@ export interface PieceGeo {
   alertes: Record<string, string>; hsp_source: string; ouvertures: number[];
 }
 export interface Geometries {
-  page: { id: number; libelle: string; type: string };
+  page: { id: number; libelle: string; type: string; echelle: number | null; matrice: number[] | null;
+    statut: string; infos: InfosPage };
   pieces: PieceGeo[];
   murs: { id: number; type: string; epaisseur: number | null; longueur: number | null; contour: [number, number][] }[];
   ouvertures: { id: number; type: string; nom: string; largeur: number | null; hauteur: number | null;
-    allege: number | null; confiance: Confiance; contour: [number, number][] }[];
+    allege: number | null; confiance: Confiance; contour: [number, number][]; indice?: string; hauteur_source?: string }[];
 }
 export interface BilanCalcul {
   lots: string[]; pieces: number; lignes_calculees: number; lignes_forcees_conservees: number;
@@ -78,6 +88,10 @@ export const api = {
   classer: (fichierId: number, niveau: string) => appel<Fichier>(`/api/fichiers/${fichierId}`, json("PATCH", { niveau })),
   imagePage: (pageId: number, zoom: number) => `/api/pages/${pageId}/image?zoom=${zoom}`,
   geometries: (pageId: number) => appel<Geometries>(`/api/pages/${pageId}/geometries`),
+  calques: (pageId: number) => appel<Calques>(`/api/pages/${pageId}/calques`),
+  calerEchelle: (pageId: number, corps: { echelle?: number; p1?: [number, number]; p2?: [number, number]; distance_m?: number }) =>
+    appel<{ echelle: number; statut: string; pieces?: number }>(`/api/pages/${pageId}/echelle`, json("POST", corps)),
+  detecter: (pageId: number) => appel<{ statut: string; pieces?: number }>(`/api/pages/${pageId}/detecter`, { method: "POST" }),
   calculer: (id: number) => appel<BilanCalcul>(`/api/projets/${id}/metre/calculer`, { method: "POST" }),
   lignes: (id: number) => appel<Ligne[]>(`/api/projets/${id}/metre`),
   forcer: (ligneId: number, quantite: number | null, commentaire: string) =>

@@ -28,8 +28,6 @@ _RE_NUMERO = re.compile(r"^[a-z]?\d{1,4}[a-z]?$")
 # Rapport minimal entre les largeurs des deux faces d'une même baie : règle géométrique de cohérence du dessin
 # (pas un seuil de métré), d'où sa place ici plutôt que dans les règles métier.
 RAPPORT_LARGEURS_BAIE = 0.7
-# Précision numérique du nouage des traits (0,1 mm) : sans effet mesurable sur les surfaces.
-PRECISION_NOUAGE_M = 1e-4
 
 
 @dataclass
@@ -98,10 +96,13 @@ def _segments(lignes: list[LineString], tol: float) -> list[LineString]:
     for ligne in lignes:
         c = [accrocher(tuple(pt[:2])) for pt in ligne.coords]
         out += [LineString([c[i], c[i + 1]]) for i in range(len(c) - 1) if c[i] != c[i + 1]]
-    # Jonctions en T : une extrémité qui s'arrête à moins de `tol` d'un autre trait est projetée sur ce trait.
+    # Jonctions en T : une extrémité qui s'arrête à moins de `tol` d'un autre trait est projetée sur ce trait, ET ce
+    # trait est coupé au point projeté. Les deux traits partagent alors exactement le même sommet : la fermeture des
+    # pièces ne dépend plus d'un nouage numérique (fragile quand un trait longe un mur en biais).
     if out:
         arbre = STRtree(out)
         deplacements: dict[tuple[float, float], tuple[float, float]] = {}
+        coupes: dict[int, list[tuple[float, float]]] = {}
         for k, seg in enumerate(out):
             for p in (seg.coords[0], seg.coords[-1]):
                 if p in deplacements:
@@ -109,14 +110,24 @@ def _segments(lignes: list[LineString], tol: float) -> list[LineString]:
                 pt = Point(p)
                 for j in arbre.query(pt.buffer(tol)):
                     t = out[j]
-                    if j == k or p in (t.coords[0], t.coords[-1]) or t.distance(pt) > tol or t.distance(pt) == 0:
+                    if j == k or p in (t.coords[0], t.coords[-1]) or t.distance(pt) > tol:
                         continue
                     proj = t.interpolate(t.project(pt))
-                    deplacements[p] = (proj.x, proj.y)
+                    q = (proj.x, proj.y)
+                    if q in (t.coords[0], t.coords[-1]):
+                        continue
+                    deplacements[p] = q
+                    coupes.setdefault(int(j), []).append(q)
                     break
-        if deplacements:
-            out = [LineString([deplacements.get(c, c) for c in seg.coords]) for seg in out]
-            out = [seg for seg in out if seg.length > 0]
+        if deplacements or coupes:
+            nouveaux = []
+            for k, seg in enumerate(out):
+                a, b = deplacements.get(seg.coords[0], seg.coords[0]), deplacements.get(seg.coords[-1], seg.coords[-1])
+                milieux = sorted(set(coupes.get(k, [])), key=lambda q: math.dist(a, q))
+                chaine = [a, *milieux, b]
+                nouveaux += [LineString([chaine[i], chaine[i + 1]]) for i in range(len(chaine) - 1)
+                             if chaine[i] != chaine[i + 1]]
+            out = nouveaux
     return out
 
 
@@ -346,9 +357,7 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
     candidats = _ponts(segs, p)
     baies = _grouper_ponts(candidats, p.epaisseur_mur_max_m, tol)
     ponts = [candidats[i] for *_, membres in baies for i in membres]
-    # Nouage à 0,1 mm : rend robustes les intersections presque exactes sans déformer les pièces.
-    reseau = shapely.set_precision(MultiLineString([x.coords for x in segs + ponts]), PRECISION_NOUAGE_M)
-    faces = [f for f in polygonize(unary_union(reseau)) if f.area > 1e-6]
+    faces = [f for f in polygonize(unary_union(MultiLineString([x.coords for x in segs + ponts]))) if f.area > 1e-6]
 
     textes_par_face: dict[int, list[Texte]] = {}
     arbre_faces = STRtree(faces)

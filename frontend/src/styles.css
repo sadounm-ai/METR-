@@ -64,7 +64,15 @@ label.case { flex-direction: row !important; align-items: center; gap: 6px; colo
 .barre-outils .ecart { flex: 1; }
 .bilan { margin: 0; padding: 4px 12px; font-size: 12px; background: var(--accent-clair); }
 .visionneuse { flex: 1 1 55%; display: flex; flex-direction: column; min-height: 240px; background: #fff; }
-.visionneuse-cadre > div { position: absolute; inset: 0; }
+.visionneuse-cadre > div:not(.message-plan) { position: absolute; inset: 0; }
+.visionneuse-cadre.mode-calage { cursor: crosshair; }
+.visionneuse-etat { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 4px 12px; font-size: 12px; border-bottom: 1px solid var(--bord); background: #fafbf8; }
+.visionneuse-etat .calques { display: inline-flex; gap: 10px; margin-left: auto; }
+.message-plan { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; max-width: 640px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.95); border: 1px solid var(--accent); color: var(--accent); font-size: 12px; display: flex; gap: 8px; justify-content: space-between; }
+.etat-echelle { font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #eee; }
+.etat-echelle.vert { background: #dcefe2; color: #1e6b37; }
+.etat-echelle.orange { background: #fbe9c8; color: #8a5600; }
+.etat-echelle.rouge { background: #f8d7d7; color: var(--rouge); }
 .visionneuse:fullscreen { background: #fff; }
 .visionneuse-outils { display: flex; gap: 6px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--bord); font-size: 12px; }
 .visionneuse-outils .survol { margin-left: auto; color: var(--discret); }
