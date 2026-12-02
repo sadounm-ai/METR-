@@ -3,6 +3,7 @@ import { api, BilanCalcul, Fichier, Ligne, Page, Projet, Question } from "../api
 import PlanViewer from "../components/PlanViewer/PlanViewer";
 import MetreTable from "../components/MetreTable/MetreTable";
 import AssistantPanel from "../components/AssistantPanel/AssistantPanel";
+import Rattachement from "../components/Rattachement/Rattachement";
 
 const NIVEAUX = ["", "Sous-sol", "RDC", "R+1", "R+2", "R+3", "R+4", "Combles", "Toiture"];
 const AFFICHABLES = new Set(["pdf", "cctp", "ifc"]);
@@ -21,6 +22,7 @@ export default function ProjetPage({ projetId, onRetour }: { projetId: number; o
   const [bilan, setBilan] = useState<BilanCalcul | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [version, setVersion] = useState(0); // force le rechargement des géométries
+  const [vueBas, setVueBas] = useState<"metre" | "dpgf">("metre");
 
   const charger = useCallback(async () => {
     const [p, f, l, q] = await Promise.all([api.projet(projetId), api.fichiers(projetId), api.lignes(projetId), api.questions(projetId)]);
@@ -132,7 +134,15 @@ export default function ProjetPage({ projetId, onRetour }: { projetId: number; o
           </p>
         )}
         <PlanViewer projetId={projetId} selection={selection} version={version} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={charger} />
-        <MetreTable projetId={projetId} lignes={lignes} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={apresModification} />
+        <div className="zone-bas">
+          <div className="onglets onglets-bas">
+            <button className={vueBas === "metre" ? "actif" : ""} onClick={() => setVueBas("metre")}>Métré</button>
+            <button className={vueBas === "dpgf" ? "actif" : ""} onClick={() => setVueBas("dpgf")}>Rattachement DPGF</button>
+          </div>
+          {vueBas === "metre"
+            ? <MetreTable projetId={projetId} lignes={lignes} pieceActive={pieceActive} onPiece={setPieceActive} onModifie={apresModification} />
+            : <Rattachement projetId={projetId} version={version} onModifie={apresModification} />}
+        </div>
       </section>
 
       <AssistantPanel projetId={projetId} questions={questions} onModifie={apresModification} />

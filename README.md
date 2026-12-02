@@ -14,7 +14,7 @@ Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 | 1 – Métré IFC | IfcSpace, IfcWall, IfcDoor, IfcWindow, IfcSlab, IfcCovering + Qto ; règles du lot **Peinture** ; questions sur données manquantes ; quantités forcées ; journal | ✅ recetté sur l'IFC d'exemple |
 | 2 – PDF vectoriel | extraction des traits, courbes, aplats et textes ; échelle (cartouche, cotes, calage sur deux points) ; détection des pièces, murs et baies ; calques affichables | ✅ recetté sur 3 plans de synthèse (plans réels attendus) |
 | 3 – Corrections et exports | édition des pièces, baies et murs avec annuler/rétablir ; quantités forcées et sans géométrie ; Excel avec formules ; plan de repérage PDF ; CSV, JSON | ✅ recetté |
-| 4 – Assistant et DPGF | | à faire |
+| 4 – Assistant et DPGF | import DPGF (Excel/CSV), rattachement proposé puis validé, assistant IA par outils journalisés (Claude ou Ollama), actions hors ligne, duplication complète | ✅ recetté sur 3 DPGF de synthèse (DPGF réel attendu) |
 | 5 – DWG et plans scannés | | à faire |
 | 6 – Extensions | | à faire |
 
@@ -50,8 +50,10 @@ cd frontend && npm install && npm run dev
 | `DATA_DIR` | base SQLite + fichiers des projets | `./data` |
 | `RULES_DIR` | dossier des règles YAML | `./rules` |
 | `LLM_ENABLED` | `false` = rien n'est envoyé à un LLM | `false` |
-| `ANTHROPIC_API_KEY`, `LLM_MODEL` | assistant (lot 4) | vide, `claude-opus-5-5` |
-| `OLLAMA_URL`, `OLLAMA_MODEL` | modèle local alternatif (lot 4) | |
+| `LLM_PROVIDER` | `anthropic` (API Claude) ou `ollama` (modèle local) | `anthropic` |
+| `ANTHROPIC_API_KEY`, `LLM_MODEL`, `LLM_EFFORT` | assistant Claude | vide, `claude-opus-5-5`, `medium` |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | modèle local servi par Ollama | `http://localhost:11434`, vide |
+| `LLM_MAX_TOURS` | nombre maximal d'appels d'outils par demande | 8 |
 | `ODA_CONVERTER_PATH` | conversion DWG → DXF (lot 5) | |
 
 `.env` n'est jamais commité (voir `.gitignore`). La clé API n'apparaît ni dans le code ni dans les réponses de l'API.
@@ -115,6 +117,31 @@ Boutons en haut à droite :
   baies, légende avec les totaux de la page, cartouche du projet.
 - **CSV** (séparateur « ; », virgule décimale) et **JSON**.
 
+### DPGF et rattachement (lot 4)
+Importez le DPGF du dossier (Excel `.xlsx` ou CSV) comme n'importe quel fichier : la structure est reconnue seule
+(ligne d'en-tête cherchée par mots-clés, colonnes dans n'importe quel ordre, lots, chapitres, descriptions sur
+plusieurs lignes, sous-totaux ignorés, unités et « PM » normalisés). Onglet **Rattachement DPGF** sous le plan :
+- pour chaque ouvrage métré, l'article proposé avec son **score** et sa **justification** (support, type de pièce,
+  unité, libellé), les autres articles possibles, la quantité du DPGF et l'écart avec le métré ;
+- **Valider**, **Rejeter**, ou choisir un autre article dans la liste (choix validé) ; « Valider les propositions
+  ≥ 0,80 » en un clic ; « Proposer » recalcule les propositions sans toucher à vos décisions ;
+- un rattachement validé remplace l'article par défaut dans le tableau, l'Excel (code et libellé du client, quantité
+  du DPGF, écart) et le plan de repérage.
+
+### Assistant (lot 4)
+Onglet **Assistant** du panneau de droite.
+- **Sans IA** (`LLM_ENABLED=false`, par défaut) : rien ne quitte le poste ; actions rapides « Résumé du métré »,
+  « Relancer le calcul », « Proposer les rattachements DPGF » ; les questions sur données manquantes fonctionnent.
+- **Avec IA** (`LLM_ENABLED=true`) : conversation en français. L'assistant n'agit que par 5 outils : `lire_metre`,
+  `modifier_parametre`, `poser_question`, `proposer_rattachement`, `relancer_calcul`. Il ne crée aucune quantité, ne
+  valide aucun rattachement, et pose une question quand une donnée manque. **Chaque action est inscrite au journal**
+  (acteur « assistant »), et chaque appel au modèle dans le journal des appels (jetons envoyés et reçus, réponse
+  servie depuis le cache). Seuls des extraits partent : votre message, un résumé d'une phrase et les résultats des
+  outils ; jamais un fichier.
+- **Claude** : renseigner `ANTHROPIC_API_KEY` dans `.env` (jamais dans Git) ; le SDK utilise aussi un profil
+  `ant auth login`. En cas de refus de sécurité, l'API bascule automatiquement sur un autre modèle (paramètre
+  `fallbacks`). **Ollama** : `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=<un modèle qui gère les outils>` ; tout reste local.
+
 ## Règles de métré
 Fichiers YAML dans `rules/`, chargés et validés au démarrage (une erreur de formule ou de seuil empêche le démarrage
 avec un message explicite) :
@@ -145,6 +172,11 @@ pièce, surface manuelle), importe chaque plan de `samples/pdf/reference/` (ou `
 `benchmark/rapports/banc_precision.html`. **Pour vos plans réels** : déposez les PDF dans un dossier, complétez un
 `reference.xlsx` au même format et lancez `banc_precision.py --reference … --dossier …`.
 
+**Banc de rattachement DPGF** (recette du lot 4) : `.venv/bin/python benchmark/banc_rattachement.py` lit
+`benchmark/reference_dpgf.xlsx` (onglet `attendus` : fichier, code de règle, code d'article attendu) et les DPGF de
+`samples/dpgf/` (ou `--dossier`) ; rapport `benchmark/rapports/banc_rattachement.html`. Pour un DPGF réel :
+déposez-le, ajoutez ses lignes attendues dans la référence et relancez.
+
 Performance : `.venv/bin/python benchmark/perf_a1.py` (A1 de 9 logements + 20 000 traits parasites).
 
 Recette du lot 3 : `test_recette_lot3.py` (une correction sur le plan modifie l'Excel ; chaque total du
@@ -153,7 +185,8 @@ tests d'export utilisent LibreOffice (`soffice`) pour recalculer réellement les
 absent.
 
 Échantillons régénérables : `python samples/ifc/generer_ifc_exemple.py`, `python samples/pdf/generer_pdf_exemple.py`,
-`python samples/pdf/generer_plans_reference.py` (3 plans de référence + `benchmark/reference.xlsx`).
+`python samples/pdf/generer_plans_reference.py` (3 plans de référence + `benchmark/reference.xlsx`),
+`python samples/dpgf/generer_dpgf_exemples.py` (3 DPGF + `benchmark/reference_dpgf.xlsx`).
 
 ## Arborescence
 ```

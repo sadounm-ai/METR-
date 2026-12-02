@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import catalogue, projet_ou_404, reglages
@@ -64,7 +64,7 @@ def appels(projet_id: int, s: Session = Depends(get_session)):
     tot = s.execute(select(func.count(AppelLlm.id), func.coalesce(func.sum(AppelLlm.jetons_entree), 0),
                            func.coalesce(func.sum(AppelLlm.jetons_sortie), 0),
                            func.coalesce(func.sum(AppelLlm.jetons_cache_lus), 0),
-                           func.coalesce(func.sum(AppelLlm.depuis_cache), 0))
+                           func.coalesce(func.sum(cast(AppelLlm.depuis_cache, Integer)), 0))
                     .where(AppelLlm.projet_id == projet_id)).one()
     return {"appels": tot[0], "jetons_entree": tot[1], "jetons_sortie": tot[2], "jetons_cache_lus": tot[3],
-            "reponses_depuis_cache": tot[4]}
+            "reponses_depuis_cache": int(tot[4])}

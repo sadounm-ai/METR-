@@ -96,7 +96,7 @@ a.bouton:hover { border-color: var(--accent); }
 .pastille.humide { background: rgba(32, 160, 140, .5); }
 .contour.rouge { display: inline-block; width: 14px; height: 10px; border: 2px dashed var(--rouge); }
 
-.tableau-metre { flex: 1 1 45%; min-height: 0; overflow: auto; background: #fff; border-top: 2px solid var(--bord); }
+.tableau-metre { flex: 1 1 auto; min-height: 0; overflow: auto; background: #fff; }
 .tableau-metre tr.ouvrage td { background: var(--accent-clair); font-weight: 600; }
 .tableau-metre tbody tr:not(.ouvrage):not(.detail) { cursor: pointer; }
 .tableau-metre tbody tr:hover:not(.ouvrage) { background: #f7f8f5; }
@@ -135,3 +135,28 @@ a.bouton:hover { border-color: var(--accent); }
 .barre-metre { padding: 6px 8px; border-bottom: 1px solid var(--bord); position: sticky; left: 0; }
 .ajout-manuel select { max-width: 340px; }
 .ajout-manuel input:first-of-type { width: 90px; }
+
+.zone-bas { flex: 1 1 45%; min-height: 0; display: flex; flex-direction: column; border-top: 2px solid var(--bord); background: #fff; }
+.zone-bas .tableau-metre { border-top: none; }
+.onglets-bas { padding: 4px 8px 0; margin: 0; }
+.rattachement { overflow: auto; flex: 1; }
+.rattachement select { max-width: 460px; font-size: 12px; }
+.rattachement small.meta { display: block; font-size: 11px; color: var(--discret); max-width: 460px; }
+.rattachement tr.statut-validé td { background: #eef7f1; }
+.rattachement tr.statut-rejeté td { color: var(--discret); }
+.barre-metre { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.conversation { display: flex; flex-direction: column; gap: 6px; }
+.actions-rapides { display: flex; flex-wrap: wrap; gap: 4px; }
+.actions-rapides button { font-size: 12px; }
+.fil { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow: auto; }
+.msg { padding: 6px 8px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; }
+.msg.utilisateur { background: var(--accent-clair); align-self: flex-end; max-width: 90%; }
+.msg.assistant { background: #f4f4f1; }
+.msg.attente { color: var(--discret); }
+.msg.outil { background: #fafaf7; border: 1px dashed var(--bord); font-size: 11px; padding: 3px 6px; }
+.msg.outil pre { white-space: pre-wrap; font-size: 10px; max-height: 160px; overflow: auto; margin: 2px 0; }
+.saisie { display: flex; gap: 4px; }
+.saisie textarea { flex: 1; font: inherit; border: 1px solid var(--bord); border-radius: 6px; padding: 4px 6px; resize: vertical; }
+.rattachement td:first-child { min-width: 220px; }
+.rattachement td:nth-child(2), .rattachement td:nth-child(4) { white-space: nowrap; }
+.rattachement td:nth-child(3) { min-width: 320px; }

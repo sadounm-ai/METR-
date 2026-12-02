@@ -17,6 +17,9 @@ FastAPI (backend/app)
   metre/          moteur (fonctions pures), service (calcul projet, forçages), questions (réponses)
   edition/        corrections manuelles (Transaction : avant/après), annuler/rétablir, rattachement des baies
   exports/        donnees (métré organisé par pièce), excel (formules), reperage (PDF), CSV/JSON dans api/exports
+  importers/dpgf  lecteur DPGF (structure lot/chapitre/article)
+  dpgf/           rattachement (score explicable), service (propositions, décisions, effet sur les lignes)
+  assistant/      outils (5 outils stricts journalisés), llm (Claude, Ollama, cache), service (boucle locale)
   core/           config (.env), base, journal, formatage français
   models/         tables SQLAlchemy (§6 du CDC)
 rules/*.yaml      règles par lot (aucun seuil dans le code)
@@ -51,6 +54,15 @@ dimensions et les baies) et traduit la formule YAML de chaque règle en formule 
 + `fichier`. Le texte `formule_detail` reprend les valeurs, les vides déduits ou non et le seuil appliqué.
 
 ## Assistant IA (lot 4)
-Le dossier `assistant/` accueillera l'adaptateur Anthropic (tool use) et Ollama. Les outils prévus
-(lire_metre, modifier_parametre, poser_question, proposer_rattachement, relancer_calcul) s'appuieront sur les
-services existants (`metre/service`, `metre/questions`) qui journalisent déjà leurs actions.
+```
+Panneau ─► POST /assistant/messages ─► assistant.service.converser
+             (refusé si LLM_ENABLED=false)     │  message + résumé du projet (extraits)
+                                                ▼
+                          llm.AdaptateurEnCache ─► AdaptateurAnthropic (Messages API, tool use)
+                          (empreinte, table appel_llm)  └► AdaptateurOllama (localhost)
+                                                │ tool_use
+                                                ▼
+                          assistant.outils.executer ─► services métier (edition, metre, dpgf, questions)
+                                                        └► journal (acteur « assistant »)
+```
+La boucle s'arrête sur une réponse finale, un refus, une réponse tronquée ou après `LLM_MAX_TOURS` tours.

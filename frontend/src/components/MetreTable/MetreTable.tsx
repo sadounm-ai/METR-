@@ -116,7 +116,7 @@ export default function MetreTable({ projetId, lignes, pieceActive, onPiece, onM
                       <td className="num" onDoubleClick={(e) => { e.stopPropagation(); setEdition(l.id); }} title="Double-clic pour forcer la quantité">
                         {nombre(l.quantite)}{l.forcee && <span className="marque-forcee" title={`Forcée : ${l.commentaire} (calculé ${nombre(l.quantite_calculee)})`}> F</span>}
                       </td>
-                      <td>{u}</td><td>{l.article_dpgf_defaut}</td>
+                      <td>{u}</td><td>{l.article_dpgf ? <strong title="Article du DPGF validé">{l.article_dpgf}</strong> : <span className="meta" title="Article par défaut de la règle (aucun rattachement validé)">{l.article_dpgf_defaut}</span>}</td>
                       <td><span className={`pastille-confiance ${l.confiance}`} title={LIBELLE_CONFIANCE[l.confiance]} /> {LIBELLE_CONFIANCE[l.confiance]}</td>
                       <td className="source">{l.source}</td>
                     </tr>

@@ -22,6 +22,7 @@ export interface Fichier {
 export interface Ligne {
   id: number; lot: string; ouvrage: string; unite: string; quantite: number; quantite_calculee: number | null;
   formule_detail: string; forcee: boolean; commentaire: string; confiance: Confiance; article_dpgf_defaut: string;
+  article_dpgf: string;
   regle_code: string; piece_id: number | null; piece_nom: string; piece_numero: string; logement: string;
   niveau: string; ouverture_id: number | null; page_id: number | null; source: string;
 }
@@ -49,6 +50,19 @@ export interface BilanCalcul {
   lignes_forcees_orphelines: number; non_calculees: string[];
 }
 export interface ResultatImport { importes: Fichier[]; refuses: { nom: string; message: string }[] }
+export interface ArticleDpgf {
+  id: number; code: string; libelle: string; unite: string; quantite_client: number | null; pu: number | null;
+  chapitre: string | null; lot: string | null; fichier?: string;
+}
+export interface RattachementOuvrage {
+  regle_code: string; lot: string; ouvrage: string; unite: string; article_defaut: string; quantite_metree: number | null;
+  statut: "proposé" | "validé" | "rejeté" | null; score: number | null; justification: string; acteur: string | null;
+  article: ArticleDpgf | null; alternatives: ArticleDpgf[];
+}
+export interface MessageAssistant {
+  id: number; date: string; role: "utilisateur" | "assistant" | "outil"; contenu: string;
+  details: { entree?: Record<string, unknown>; resultat?: Record<string, unknown>; erreur?: boolean };
+}
 export interface JournalEntree { id: number; date: string; acteur: string; action: string; avant: string | null; apres: string | null }
 
 async function appel<T>(url: string, init?: RequestInit): Promise<T> {
@@ -71,7 +85,7 @@ const json = (methode: string, corps: unknown): RequestInit => ({
 });
 
 export const api = {
-  config: () => appel<{ llm_enabled: boolean; llm_model: string | null }>("/api/config"),
+  config: () => appel<{ llm_enabled: boolean; llm_model: string | null; llm_provider: string | null }>("/api/config"),
   regles: () => appel<{ lots: Record<string, { lot: string; description: string;
     regles: { code: string; ouvrage: string; unite: string; portee: string }[] }> }>("/api/regles"),
   projets: (archives = false) => appel<Projet[]>(`/api/projets?archives=${archives}`),
@@ -123,4 +137,17 @@ export const api = {
     appel<{ id: number }>(`/api/projets/${projetId}/lignes`, json("POST", d)),
   supprimerLigne: (id: number) => appel<unknown>(`/api/lignes/${id}`, { method: "DELETE" }),
   export: (projetId: number, format: "excel" | "reperage" | "csv" | "json") => `/api/projets/${projetId}/export/${format}`,
+  // DPGF et rattachement (lot 4)
+  articlesDpgf: (id: number) => appel<ArticleDpgf[]>(`/api/projets/${id}/dpgf/articles`),
+  rattachements: (id: number) => appel<RattachementOuvrage[]>(`/api/projets/${id}/rattachements`),
+  proposerRattachements: (id: number) => appel<unknown>(`/api/projets/${id}/rattachements/proposer`, { method: "POST" }),
+  validerRattachement: (id: number, regle: string, article_id?: number) =>
+    appel<unknown>(`/api/projets/${id}/rattachements/${regle}/valider`, json("POST", { article_id: article_id ?? null })),
+  rejeterRattachement: (id: number, regle: string) => appel<unknown>(`/api/projets/${id}/rattachements/${regle}/rejeter`, { method: "POST" }),
+  validerTout: (id: number, score_min: number) => appel<{ valides: string[] }>(`/api/projets/${id}/rattachements/valider-tout`, json("POST", { score_min })),
+  // Assistant (lot 4)
+  messagesAssistant: (id: number) => appel<MessageAssistant[]>(`/api/projets/${id}/assistant/messages`),
+  envoyerAssistant: (id: number, texte: string) => appel<MessageAssistant[]>(`/api/projets/${id}/assistant/messages`, json("POST", { texte })),
+  actionAssistant: (id: number, action: "resume" | "relancer" | "rattacher") => appel<{ texte: string }>(`/api/projets/${id}/assistant/action`, json("POST", { action })),
+  consommation: (id: number) => appel<{ appels: number; jetons_entree: number; jetons_sortie: number; jetons_cache_lus: number; reponses_depuis_cache: number }>(`/api/projets/${id}/assistant/appels`),
 };

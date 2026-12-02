@@ -107,7 +107,7 @@ def test_conversation_outils_et_journal(app_llm, ifc_exemple, dpgf_exemples):
     assert actions_assistant.count("outil modifier_parametre") == 2
     assert "réponse de l'assistant" in actions_assistant
     conso = client.get(f"/api/projets/{pid}/assistant/appels").json()
-    assert conso["appels"] == 5
+    assert conso["appels"] == 5 and conso["reponses_depuis_cache"] == 0
 
 
 def test_assistant_ne_valide_pas(app_llm, ifc_exemple, dpgf_exemples):
