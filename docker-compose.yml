@@ -1,0 +1,26 @@
+# Alternative à start.bat : docker compose up --build, puis http://localhost:5173
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /app/data
+      RULES_DIR: /app/rules
+      FRONTEND_URL: http://localhost:5173
+    volumes:
+      - ./data:/app/data      # base SQLite et fichiers de projet restent sur le poste
+      - ./rules:/app/rules    # règles YAML modifiables sans reconstruire l'image
+    ports:
+      - "127.0.0.1:8000:8000"
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - backend
