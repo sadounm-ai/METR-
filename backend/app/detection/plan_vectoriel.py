@@ -25,6 +25,8 @@ from app.rules_engine.schemas import CommunDef
 _RE_SURFACE = re.compile(r"(\d+(?:[.,]\d+)?)\s*m\s*(?:²|2)\b")
 _RE_HSP = re.compile(r"\b(?:hsp|h\.s\.p\.?|hauteur|h)\s*[:=]?\s*(\d+[.,]\d+)")
 _RE_NUMERO = re.compile(r"^[a-z]?\d{1,4}[a-z]?$")
+# Nombre décimal seul dans une pièce (« 3,69 », « 14,40 ne » mal lu par l'OCR) : surface affichée
+_RE_SURFACE_SEULE = re.compile(r"^(\d{1,4}[.,]\d{1,2})\s*\S{0,3}$")
 # Rapport minimal entre les largeurs des deux faces d'une même baie : règle géométrique de cohérence du dessin
 # (pas un seuil de métré), d'où sa place ici plutôt que dans les règles métier.
 RAPPORT_LARGEURS_BAIE = 0.7
@@ -36,6 +38,9 @@ class EntreePlan:
     autres: list[LineString]
     courbes: list[list[tuple[float, float]]]
     textes: list[Texte]
+    # Plans scannés : tolérances élargies au bruit du scan (sinon celles de rules/commun.yaml)
+    tolerance_m: float | None = None
+    angle_max_deg: float = 2.5
 
 
 @dataclass
@@ -155,13 +160,12 @@ def _extremites_libres(segs: list[LineString], arbre: STRtree, tol: float) -> li
     return libres
 
 
-def _ponts(segs: list[LineString], p) -> list[LineString]:
+def _ponts(segs: list[LineString], p, tol: float, cos_max: float) -> list[LineString]:
     arbre = STRtree(segs)
-    libres = _extremites_libres(segs, arbre, p.tolerance_accrochage_m)
+    libres = _extremites_libres(segs, arbre, tol)
     if not libres:
         return []
     arbre_pts = STRtree([Point(e.point) for e in libres])
-    tol = p.tolerance_accrochage_m
     ponts: dict[tuple, LineString] = {}
     for i, e in enumerate(libres):
         meilleur = None
@@ -173,9 +177,11 @@ def _ponts(segs: list[LineString], p) -> list[LineString]:
             dist = math.hypot(vx, vy)
             if not (p.largeur_baie_min_m <= dist <= p.largeur_baie_max_m):
                 continue
-            if vx * e.direction[0] + vy * e.direction[1] < dist * 0.999:  # f droit devant e
+            # chaque extrémité vise l'autre (contrôle symétrique : sur un scan, deux tronçons courts peuvent pencher
+            # du même côté sans que leurs écarts s'additionnent)
+            if vx * e.direction[0] + vy * e.direction[1] < dist * cos_max:  # f droit devant e
                 continue
-            if e.direction[0] * f.direction[0] + e.direction[1] * f.direction[1] > -0.999:  # traits opposés
+            if -(vx * f.direction[0] + vy * f.direction[1]) < dist * cos_max:  # e droit devant f
                 continue
             if meilleur is None or dist < meilleur[0]:
                 meilleur = (dist, j)
@@ -191,8 +197,8 @@ def _ponts(segs: list[LineString], p) -> list[LineString]:
     return list(ponts.values())
 
 
-def _grouper_ponts(ponts: list[LineString], epaisseur_max: float, tol: float
-                   ) -> list[tuple[Polygon, float, tuple[float, float], list[int]]]:
+def _grouper_ponts(ponts: list[LineString], epaisseur_max: float, tol: float, cos_max: float = 0.999,
+                   epaisseur_min: float = 0.0) -> list[tuple[Polygon, float, tuple[float, float], list[int]]]:
     """Regroupe les ponts parallèles d'une même baie (une face de mur de chaque côté).
 
     Ne garde que les groupes d'au moins deux ponts : une baie dans un mur dessiné en doubles traits interrompt les
@@ -215,7 +221,7 @@ def _grouper_ponts(ponts: list[LineString], epaisseur_max: float, tol: float
         for j in range(i + 1, len(ponts)):
             b = ponts[j]
             ux, uy = infos[i]
-            if abs(ux * infos[j][0] + uy * infos[j][1]) < 0.999 or a.distance(b) > epaisseur_max + tol:
+            if abs(ux * infos[j][0] + uy * infos[j][1]) < cos_max or a.distance(b) > epaisseur_max + tol:
                 continue
             if min(a.length, b.length) < RAPPORT_LARGEURS_BAIE * max(a.length, b.length):
                 continue  # les deux faces d'une baie ont des largeurs voisines (ébrasement toléré)
@@ -232,6 +238,10 @@ def _grouper_ponts(ponts: list[LineString], epaisseur_max: float, tol: float
     for membres in groupes.values():
         if len(membres) < 2:
             continue
+        # les deux faces d'un mur sont distantes d'au moins l'épaisseur minimale d'un mur ; deux ponts plus proches
+        # sont les deux bords d'un même trait (plan scanné) : ce n'est pas une baie
+        if max(ponts[i].distance(ponts[j]) for i in membres for j in membres) < epaisseur_min:
+            continue
         pts = [c for i in membres for c in ponts[i].coords]
         emprise = shapely.MultiPoint(pts).convex_hull
         largeur = sum(ponts[i].length for i in membres) / len(membres)
@@ -244,7 +254,7 @@ def _lire_etiquettes(textes: list[Texte]) -> dict[str, object]:
     for t in textes:
         brut = t.texte.strip()
         n = _texte_normalise(brut)
-        if m := _RE_SURFACE.search(n):
+        if m := (_RE_SURFACE.search(n) or _RE_SURFACE_SEULE.match(n)):
             surface = float(m.group(1).replace(",", "."))
         elif m := _RE_HSP.search(n):
             hsp = float(m.group(1).replace(",", "."))
@@ -304,9 +314,9 @@ def _prolongements(segs: list[LineString], longueur_max: float, tol: float) -> l
     return coupes
 
 
-def _decouper_murs(faces_murs: list[Polygon], coupes: list[LineString], commun: CommunDef) -> list[MurDetecte]:
+def _decouper_murs(faces_murs: list[Polygon], coupes: list[LineString], commun: CommunDef,
+                   tol: float) -> list[MurDetecte]:
     p = commun.detection_plan
-    tol = p.tolerance_accrochage_m
     arbre = STRtree(coupes) if coupes else None
     morceaux: list[Polygon] = []
     for face in faces_murs:
@@ -350,12 +360,13 @@ def _decouper_murs(faces_murs: list[Polygon], coupes: list[LineString], commun: 
 
 def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
     p = commun.detection_plan
-    tol = p.tolerance_accrochage_m
+    tol = max(entree.tolerance_m or 0.0, p.tolerance_accrochage_m)
+    cos_max = math.cos(math.radians(entree.angle_max_deg))
     segs = _segments(entree.murs, tol)
     if not segs:
         return ResultatPlan([], [], [], [], {"traits_murs": 0})
-    candidats = _ponts(segs, p)
-    baies = _grouper_ponts(candidats, p.epaisseur_mur_max_m, tol)
+    candidats = _ponts(segs, p, tol, cos_max)
+    baies = _grouper_ponts(candidats, p.epaisseur_mur_max_m, tol, cos_max, p.epaisseur_mur_min_m)
     ponts = [candidats[i] for *_, membres in baies for i in membres]
     faces = [f for f in polygonize(unary_union(MultiLineString([x.coords for x in segs + ponts]))) if f.area > 1e-6]
 
@@ -376,7 +387,11 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
                for b, *_ in baies):
             continue  # face d'une baie
         etiq = _lire_etiquettes(textes_par_face.get(i, []))
-        epaisseur = 2 * face.area / face.length
+        # épaisseur sans les petits trous : un poteau ou un reste de lettre d'un scan ne doit pas faire passer une
+        # petite pièce pour un mur (les grands trous, eux, sont des pièces entourées par une bande de murs)
+        sans_petits_trous = Polygon(face.exterior, [r for r in face.interiors
+                                                    if Polygon(r).area >= p.surface_piece_min_m2])
+        epaisseur = 2 * sans_petits_trous.area / sans_petits_trous.length
         alertes: dict[str, str] = {}
         if etiq["noms"]:
             nom = etiq["noms"][0]
@@ -402,7 +417,7 @@ def detecter(entree: EntreePlan, commun: CommunDef) -> ResultatPlan:
                                       f"{nombre_fr(face.area)} m² (écart {nombre_fr(ecart, 1)} %)")
         pieces.append(piece)
 
-    murs = _decouper_murs(faces_murs, _prolongements(segs, p.epaisseur_mur_max_m + tol, tol), commun)
+    murs = _decouper_murs(faces_murs, _prolongements(segs, p.epaisseur_mur_max_m + tol, tol), commun, tol)
     ouvertures = _typer_baies(baies, entree, tol)
     liens = associer_ouvertures({i: pc.polygone for i, pc in enumerate(pieces)},
                                 {j: (o.emprise, o.largeur) for j, o in enumerate(ouvertures)},
@@ -450,9 +465,25 @@ def _typer_baies(baies, entree: EntreePlan, tol: float) -> list[OuvertureDetecte
                         l.intersection(dedans).length >= 0.8 * largeur:
                     vitrage = True
                     break
-        if arc:
+        battant = False
+        if not arc and arbre_autres is not None:
+            # battant dessiné sans arc (ou arc illisible sur un scan) : trait fin de la longueur de la baie,
+            # perpendiculaire au mur, partant d'un jambage
+            for k in arbre_autres.query(zone):
+                l = autres[k]
+                (x1, y1), (x2, y2) = l.coords[0], l.coords[-1]
+                ll = math.hypot(x2 - x1, y2 - y1)
+                if not ll or not 0.7 * largeur <= ll <= 1.3 * largeur:
+                    continue
+                if abs((x2 - x1) / ll * ux + (y2 - y1) / ll * uy) > 0.2:
+                    continue
+                if min(Point(x1, y1).distance(emprise), Point(x2, y2).distance(emprise)) <= 0.15 * largeur + tol:
+                    battant = True
+                    break
+        if arc or battant:
+            indice = "battant dessiné" if arc else "battant (trait) dessiné"
             resultat.append(OuvertureDetectee(emprise, largeur, "porte", "vert",
-                                              "battant dessiné" + (" et vitrage (porte-fenêtre)" if vitrage else "")))
+                                              indice + (" et vitrage (porte-fenêtre)" if vitrage else "")))
         elif vitrage:
             resultat.append(OuvertureDetectee(emprise, largeur, "fenetre", "vert", "vitrage dessiné"))
         else:

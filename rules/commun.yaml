@@ -65,6 +65,8 @@ detection_plan:
   # Épaisseur maximale d'un mur (m) : une face plus mince (2 × surface / périmètre) et sans étiquette est un mur ;
   # c'est aussi l'écart maximal entre les deux faces d'une même baie. 0,60 couvre les murs anciens en pierre.
   epaisseur_mur_max_m: 0.60
+  # Épaisseur minimale d'un mur (m) : les deux faces d'une vraie baie sont au moins aussi éloignées
+  epaisseur_mur_min_m: 0.04
   # Une face sans étiquette plus petite que ceci est ignorée (gaine, trémie de détail) (m²)
   surface_piece_min_m2: 0.80
   # Écart toléré entre la surface affichée sur le plan et la surface détectée avant alerte orange (%)
@@ -76,6 +78,8 @@ detection_plan:
   cotes_ecart_max_pct: 1.5
   # Désaccord toléré entre l'échelle du cartouche et celle des cotes avant question (%)
   echelle_desaccord_max_pct: 2.0
+  # Sur un plan scanné, les lignes de cote perdent un peu de longueur à leurs extrémités : désaccord toléré (%)
+  echelle_desaccord_scan_max_pct: 5.0
   # Type de mur selon l'épaisseur détectée (premier type dont l'épaisseur maximale convient)
   types_murs:
     - {nom: Cloison, epaisseur_max_m: 0.12}

@@ -10,7 +10,7 @@ from app.detection.primitives import Primitives, Segment, Texte
 from app.rules_engine.schemas import DetectionPlanDef
 
 PT_EN_M = 0.0254 / 72  # 1 point PDF en mètres (échelle 1/1)
-_RE_ECHELLE_MOT = re.compile(r"\b(?:echelle|ech|scale)\.?\s*[:=]?\s*1\s*[/:]\s*(\d{1,5})\b")
+_RE_ECHELLE_MOT = re.compile(r"\b(?:echelle|ech|scale)\b[\s.:=]*1\s*[/:]\s*(\d{1,5})\b")
 _RE_ECHELLE_SEULE = re.compile(r"^1\s*/\s*(\d{1,5})$")
 _RE_NOMBRE = re.compile(r"^\d{1,5}(?:[.,]\d{1,3})?$")
 UNITES_COTES = (1.0, 0.01, 0.001)  # cotes en m, cm, mm
@@ -98,7 +98,7 @@ def echelle_par_cotes(segments: list[Segment], textes: list[Texte], votes_min: i
     return meilleur_groupe
 
 
-def determiner_echelle(prim: Primitives, p: DetectionPlanDef) -> ResultatEchelle:
+def determiner_echelle(prim: Primitives, p: DetectionPlanDef, scan: bool = False) -> ResultatEchelle:
     cartouche = echelles_dans_textes(prim.textes, p.echelles_courantes)
     cotes = echelle_par_cotes(prim.segments, prim.textes, p.cotes_votes_min, p.cotes_ecart_max_pct)
     if len(cartouche) > 1:
@@ -110,6 +110,10 @@ def determiner_echelle(prim: Primitives, p: DetectionPlanDef) -> ResultatEchelle
         if ecart <= p.echelle_desaccord_max_pct:
             return ResultatEchelle(float(cartouche[0]), "cartouche confirmée par les cotes", "vert",
                                    f"1/{cartouche[0]} confirmé par {cotes[1]} cotes", cotes[1])
+        if scan and ecart <= p.echelle_desaccord_scan_max_pct:
+            return ResultatEchelle(float(cartouche[0]), "cartouche (cotes du scan à ±{:.0f} %)".format(ecart), "orange",
+                                   f"1/{cartouche[0]} lu dans le cartouche ; les cotes scannées donnent "
+                                   f"1/{cotes[0]:.0f}, écart toléré sur un scan", cotes[1])
         return ResultatEchelle(float(cartouche[0]), "cartouche", "rouge",
                                f"Le cartouche indique 1/{cartouche[0]} mais les cotes donnent 1/{cotes[0]:.0f} "
                                f"({cotes[1]} cotes) : confirmez l'échelle", cotes[1])

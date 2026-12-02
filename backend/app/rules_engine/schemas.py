@@ -80,12 +80,14 @@ class DetectionPlanDef(BaseModel):
     largeur_baie_min_m: float = Field(gt=0)
     largeur_baie_max_m: float = Field(gt=0)
     epaisseur_mur_max_m: float = Field(gt=0)
+    epaisseur_mur_min_m: float = Field(ge=0, default=0.04)
     surface_piece_min_m2: float = Field(ge=0)
     ecart_etiquette_surface_pct: float = Field(ge=0)
     echelles_courantes: list[int]
     cotes_votes_min: int = Field(ge=1)
     cotes_ecart_max_pct: float = Field(gt=0)
     echelle_desaccord_max_pct: float = Field(gt=0)
+    echelle_desaccord_scan_max_pct: float = Field(gt=0, default=5.0)
     types_murs: list[TypeMurDef] = Field(default_factory=list)
 
     @model_validator(mode="after")
